@@ -4,6 +4,20 @@
   'use strict';
 
   var KEY = 'study.v1';
+  var I = window.I;
+
+  var ICO_CHOICES = [
+    ['book', 'كتاب'], ['pen', 'قلم'], ['letters', 'حروف'], ['calc', 'حساب'],
+    ['flask', 'علوم'], ['heart', 'قلب'], ['star', 'نجمة'], ['gift', 'هدية'],
+    ['candy', 'حلويات'], ['film', 'فيلم'], ['gamepad', 'لعبة'], ['ticket', 'خروجة'],
+    ['money', 'فلوس'], ['cart', 'تسوق'], ['bell', 'تنبيه'], ['box', 'صندوق']
+  ];
+
+  function icoOptions(sel) {
+    return ICO_CHOICES.map(function (c) {
+      return '<option value="' + c[0] + '"' + (c[0] === sel ? ' selected' : '') + '>' + c[1] + '</option>';
+    }).join('');
+  }
 
   var DEFAULTS = {
     child: 'يا بطل',
@@ -11,36 +25,36 @@
     streak: { last: null, count: 0 },
     done: {},
     subjects: [
-      { id: 's1', name: 'قرآن', emoji: '📖', tasks: [
+      { id: 's1', name: 'قرآن', ico: 'book', tasks: [
         { id: 't1', title: 'تسميع السورة', points: 10 },
         { id: 't2', title: 'مراجعة الحفظ', points: 5 }
       ]},
-      { id: 's2', name: 'عربي', emoji: '✍️', tasks: [
+      { id: 's2', name: 'عربي', ico: 'pen', tasks: [
         { id: 't3', title: 'قراءة صفحة بصوت عالي', points: 5 },
         { id: 't4', title: 'كتابة الواجب', points: 10 }
       ]},
-      { id: 's3', name: 'إنجليزي', emoji: '🔤', tasks: [
+      { id: 's3', name: 'إنجليزي', ico: 'letters', tasks: [
         { id: 't5', title: '٥ كلمات جديدة', points: 5 },
         { id: 't6', title: 'سماع وترديد', points: 5 }
       ]},
-      { id: 's4', name: 'رياضيات', emoji: '🔢', tasks: [
+      { id: 's4', name: 'رياضيات', ico: 'calc', tasks: [
         { id: 't7', title: 'حل الواجب', points: 10 },
         { id: 't8', title: 'جدول الضرب', points: 5 }
       ]},
-      { id: 's5', name: 'علوم', emoji: '🔬', tasks: [
+      { id: 's5', name: 'علوم', ico: 'flask', tasks: [
         { id: 't9', title: 'مذاكرة الدرس', points: 5 }
       ]},
-      { id: 's6', name: 'سلوك حلو', emoji: '💛', tasks: [
+      { id: 's6', name: 'سلوك حلو', ico: 'heart', tasks: [
         { id: 't10', title: 'ترتيب غرفتي', points: 5 },
         { id: 't11', title: 'أساعد ماما', points: 5 }
       ]}
     ],
     rewards: [
-      { id: 'r1', name: 'حاجة حلوة', emoji: '🍫', cost: 20 },
-      { id: 'r2', name: 'فيلم كرتون', emoji: '🎬', cost: 40 },
-      { id: 'r3', name: 'كتاب جديد', emoji: '📚', cost: 80 },
-      { id: 'r4', name: 'لعبة جديدة', emoji: '🎮', cost: 120 },
-      { id: 'r5', name: 'خروجة وفيسحة', emoji: '🎡', cost: 150 }
+      { id: 'r1', name: 'حاجة حلوة', ico: 'candy', cost: 20 },
+      { id: 'r2', name: 'فيلم كرتون', ico: 'film', cost: 40 },
+      { id: 'r3', name: 'كتاب جديد', ico: 'book', cost: 80 },
+      { id: 'r4', name: 'لعبة جديدة', ico: 'gamepad', cost: 120 },
+      { id: 'r5', name: 'خروجة وفيسحة', ico: 'ticket', cost: 150 }
     ],
     claims: [],
     log: [],
@@ -68,6 +82,9 @@
       if (!Array.isArray(s.log)) s.log = [];
       if (!s.streak) s.streak = { last: null, count: 0 };
       if (!s.done) s.done = {};
+      (s.subjects || []).forEach(function (x) { if (!x.ico) x.ico = 'book'; });
+      (s.rewards || []).forEach(function (x) { if (!x.ico) x.ico = 'gift'; });
+      (s.claims || []).forEach(function (x) { if (!x.ico) x.ico = 'gift'; });
       return s;
     } catch (e) {
       return JSON.parse(JSON.stringify(DEFAULTS));
@@ -143,7 +160,7 @@
   }
 
   function render() {
-    document.getElementById('pointsBadge').textContent = '⭐ ' + num(state.points);
+    document.getElementById('pointsBadge').innerHTML = I('star') + ' ' + num(state.points);
     document.getElementById('hello').textContent = 'مدرستي · ' + state.child;
     var d = new Date();
     var days = ['الأحد', 'الاتنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
@@ -177,7 +194,7 @@
       }
       var span = Math.max(1, nr.cost - from);
       pct = Math.min(100, Math.round(((state.points - from) / span) * 100));
-      txt = 'فاضل ' + num(Math.max(0, nr.cost - state.points)) + ' نقطة على ' + nr.emoji + ' ' + esc(nr.name);
+      txt = 'فاضل ' + num(Math.max(0, nr.cost - state.points)) + ' نقطة على ' + I(nr.ico || 'gift') + ' ' + esc(nr.name);
     } else {
       pct = 100; txt = 'مفيش مكافآت متاحة، خلي ماما تضيف';
     }
@@ -185,7 +202,7 @@
     var html = '';
     html += '<div class="hero">';
     html += '<div class="pts">' + num(state.points) + ' <small>نقطة</small></div>';
-    html += '<div class="streak">🔥 ' + num(state.streak.count || 0) + ' يوم ورا بعض · خلصت ' + done + ' من ' + total + ' مهمة النهاردة</div>';
+    html += '<div class="streak">' + I('flame') + ' ' + num(state.streak.count || 0) + ' يوم ورا بعض · خلصت ' + done + ' من ' + total + ' مهمة النهاردة</div>';
     html += '<div class="bar"><i style="width:' + pct + '%"></i></div>';
     html += '<div class="streak">' + txt + '</div>';
     html += '</div>';
@@ -196,12 +213,12 @@
 
     state.subjects.forEach(function (s) {
       html += '<div class="subject">';
-      html += '<div class="subject-h"><span>' + esc(s.emoji || '📘') + '</span><span>' + esc(s.name) + '</span></div>';
+      html += '<div class="subject-h"><span class="sh-ico">' + I(s.ico || 'book') + '</span><span>' + esc(s.name) + '</span></div>';
       if (!s.tasks.length) html += '<div class="mini" style="margin:0 4px 8px">مفيش مهام في المادة دي</div>';
       s.tasks.forEach(function (t) {
         var dn = !!dt[t.id];
         html += '<div class="task' + (dn ? ' done' : '') + '">' +
-          '<button class="tick" data-act="toggle" data-subject="' + s.id + '" data-task="' + t.id + '" aria-label="' + (dn ? 'تراجع' : 'خلصت') + '">' + (dn ? '✓' : '○') + '</button>' +
+          '<button class="tick" data-act="toggle" data-subject="' + s.id + '" data-task="' + t.id + '" aria-label="' + (dn ? 'تراجع' : 'خلصت') + '">' + (dn ? I('check') : I('circle')) + '</button>' +
           '<div class="t-name">' + esc(t.title) + '</div>' +
           '<div class="t-pts">+' + num(t.points) + '</div>' +
           '</div>';
@@ -214,16 +231,16 @@
   function viewRewards() {
     var html = '';
     html += '<div class="card"><div class="row between"><div><b>رصيدك</b><div class="mini">كل ما تخلص مهام أكتر، تقدر تاخد مكافآت أحلى</div></div>' +
-      '<div class="badge gold">⭐ ' + num(state.points) + '</div></div></div>';
+      '<div class="badge gold">' + I('star') + ' ' + num(state.points) + '</div></div></div>';
 
     var pending = state.claims.filter(function (c) { return c.status === 'pending'; });
     if (pending.length) {
       html += '<div class="card"><h2>طلبات مستنية موافقة</h2>';
       pending.forEach(function (c) {
-        html += '<div class="claim"><span style="font-size:22px">' + esc(c.emoji || '🎁') + '</span>' +
+        html += '<div class="claim"><span class="big-ico">' + I(c.ico || 'gift') + '</span>' +
           '<div class="grow"><div style="font-weight:700">' + esc(c.name) + '</div>' +
           '<div class="mini">' + num(c.cost) + ' نقطة · مستنية ماما توافق</div></div>' +
-          '<span class="badge">⏳</span></div>';
+          '<span class="badge">' + I('bell') + ' مستنية</span></div>';
       });
       html += '</div>';
     }
@@ -234,7 +251,7 @@
       var can = state.points >= r.cost;
       var already = pending.some(function (c) { return c.rewardId === r.id; });
       html += '<div class="reward' + (can ? '' : ' locked') + '">' +
-        '<span class="r-emoji">' + esc(r.emoji || '🎁') + '</span>' +
+        '<span class="r-ico">' + I(r.ico || 'gift') + '</span>' +
         '<div class="r-name">' + esc(r.name) + '<div class="mini">' + num(r.cost) + ' نقطة</div></div>' +
         '<button class="btn sm ' + (can ? 'gold' : 'ghost') + '" data-act="claim" data-reward="' + r.id + '"' +
         (can && !already ? '' : ' disabled') + '>' + (already ? 'مستنية' : (can ? 'أطلبها' : 'ناقص')) + '</button>' +
@@ -246,7 +263,7 @@
 
   function viewLock() {
     return '<div class="card center" style="margin-top:18px">' +
-      '<div style="font-size:34px;margin-bottom:6px">🔒</div>' +
+      '<div class="lock-ico">' + I('lock') + '</div>' +
       '<h2>لوحة الوالدين</h2>' +
       '<div class="mini" style="margin-bottom:14px">اكتب الرقم السري (الافتراضي 1234)</div>' +
       '<label class="field"><input id="pinInput" type="password" inputmode="numeric" placeholder="••••" autocomplete="off"></label>' +
@@ -262,14 +279,14 @@
       '<div class="row" style="margin-bottom:10px"><button class="btn sm" data-act="save-child">حفظ الاسم</button>' +
       '<button class="btn sm ghost" data-act="pts" data-delta="5">+5</button>' +
       '<button class="btn sm ghost" data-act="pts" data-delta="-5">-5</button>' +
-      '<span class="badge gold">⭐ ' + num(state.points) + '</span></div>' +
+      '<span class="badge gold">' + I('star') + ' ' + num(state.points) + '</span></div>' +
       '<div class="mini">تعديل النقاط يدوي لو حصلت مكافأة أو خصم من برة التطبيق.</div></div>';
 
     html += '<div class="card"><h2>طلبات المكافآت</h2>';
     var pending = state.claims.filter(function (c) { return c.status === 'pending'; });
     if (!pending.length) html += '<div class="mini">مفيش طلبات مستنية.</div>';
     pending.forEach(function (c) {
-      html += '<div class="claim"><span style="font-size:20px">' + esc(c.emoji || '🎁') + '</span>' +
+      html += '<div class="claim"><span class="big-ico">' + I(c.ico || 'gift') + '</span>' +
         '<div class="grow"><div style="font-weight:700">' + esc(c.name) + '</div><div class="mini">' + num(c.cost) + ' نقطة</div></div>' +
         '<button class="btn sm primary" data-act="approve" data-claim="' + c.id + '">موافقة</button>' +
         '<button class="btn sm danger" data-act="reject" data-claim="' + c.id + '">رفض</button></div>';
@@ -279,12 +296,12 @@
     html += '<div class="card"><h2>المواد والمهام</h2>';
     state.subjects.forEach(function (s) {
       html += '<div style="margin-bottom:12px"><div class="row between" style="margin-bottom:6px">' +
-        '<b>' + esc(s.emoji || '📘') + ' ' + esc(s.name) + '</b>' +
+        '<b>' + I(s.ico || 'book') + ' ' + esc(s.name) + '</b>' +
         '<button class="btn sm danger" data-act="del-subject" data-subject="' + s.id + '">حذف المادة</button></div>';
       s.tasks.forEach(function (t) {
         html += '<div class="row between" style="padding:6px 0;border-top:1px solid var(--line)">' +
           '<span class="grow">' + esc(t.title) + ' <span class="mini">(' + num(t.points) + ' نقطة)</span></span>' +
-          '<button class="btn sm ghost" data-act="del-task" data-subject="' + s.id + '" data-task="' + t.id + '">✕</button></div>';
+          '<button class="btn sm ghost" data-act="del-task" data-subject="' + s.id + '" data-task="' + t.id + '">' + I('close') + '</button></div>';
       });
       html += '<div class="row" style="margin-top:8px;gap:6px">' +
         '<input placeholder="مهمة جديدة" id="nt-' + s.id + '" style="flex:2">' +
@@ -294,18 +311,18 @@
     });
     html += '<div class="divider"></div><div class="row" style="gap:6px">' +
       '<input placeholder="اسم مادة جديدة" id="newSubjectName" style="flex:2">' +
-      '<input placeholder="إيموجي" id="newSubjectEmoji" style="flex:1;min-width:70px" maxlength="4">' +
+      '<select id="newSubjectIco" style="flex:1;min-width:92px">' + icoOptions('book') + '</select>' +
       '<button class="btn sm primary" data-act="add-subject">+</button></div></div>';
 
     html += '<div class="card"><h2>المكافآت</h2>';
     state.rewards.forEach(function (r) {
       html += '<div class="row between" style="padding:6px 0;border-top:1px solid var(--line)">' +
-        '<span class="grow">' + esc(r.emoji || '🎁') + ' ' + esc(r.name) + ' <span class="mini">(' + num(r.cost) + ' نقطة)</span></span>' +
-        '<button class="btn sm ghost" data-act="del-reward" data-reward="' + r.id + '">✕</button></div>';
+        '<span class="grow">' + I(r.ico || 'gift') + ' ' + esc(r.name) + ' <span class="mini">(' + num(r.cost) + ' نقطة)</span></span>' +
+        '<button class="btn sm ghost" data-act="del-reward" data-reward="' + r.id + '">' + I('close') + '</button></div>';
     });
     html += '<div class="row" style="margin-top:8px;gap:6px">' +
       '<input placeholder="مكافأة جديدة" id="newRewardName" style="flex:2">' +
-      '<input placeholder="إيموجي" id="newRewardEmoji" style="flex:1;min-width:60px" maxlength="4">' +
+      '<select id="newRewardIco" style="flex:1;min-width:92px">' + icoOptions('gift') + '</select>' +
       '<input placeholder="نقاط" id="newRewardCost" inputmode="numeric" style="flex:1;min-width:64px">' +
       '<button class="btn sm primary" data-act="add-reward">+</button></div></div>';
 
@@ -347,10 +364,10 @@
       var r = state.rewards.find(function (x) { return x.id === el.dataset.reward; });
       if (!r || state.points < r.cost) return;
       if (state.claims.some(function (c) { return c.rewardId === r.id && c.status === 'pending'; })) return;
-      state.claims.unshift({ id: uid('c'), rewardId: r.id, name: r.name, emoji: r.emoji, cost: r.cost, status: 'pending', at: Date.now() });
+      state.claims.unshift({ id: uid('c'), rewardId: r.id, name: r.name, ico: r.ico, cost: r.cost, status: 'pending', at: Date.now() });
       save();
       render();
-      toast('طلبك اتبعت لماما 🎉');
+      toast('طلبك اتبعت لماما');
       return;
     }
 
@@ -420,10 +437,10 @@
 
     if (act === 'add-subject') {
       var nmEl = document.getElementById('newSubjectName');
-      var emEl = document.getElementById('newSubjectEmoji');
+      var emEl = document.getElementById('newSubjectIco');
       var nm2 = (nmEl && nmEl.value || '').trim();
       if (!nm2) return;
-      state.subjects.push({ id: uid('s'), name: nm2, emoji: (emEl && emEl.value || '📘').trim() || '📘', tasks: [] });
+      state.subjects.push({ id: uid('s'), name: nm2, ico: (emEl && emEl.value) || 'book', tasks: [] });
       save(); render(); return;
     }
 
@@ -435,12 +452,12 @@
 
     if (act === 'add-reward') {
       var rn = document.getElementById('newRewardName');
-      var re = document.getElementById('newRewardEmoji');
+      var re = document.getElementById('newRewardIco');
       var rc = document.getElementById('newRewardCost');
       var name3 = (rn && rn.value || '').trim();
       var cost = Number(rc && rc.value || 0);
       if (!name3 || !(cost > 0)) return;
-      state.rewards.push({ id: uid('r'), name: name3, emoji: (re && re.value || '🎁').trim() || '🎁', cost: Math.round(cost) });
+      state.rewards.push({ id: uid('r'), name: name3, ico: (re && re.value) || 'gift', cost: Math.round(cost) });
       save(); render(); return;
     }
 
@@ -472,5 +489,6 @@
     setTimeout(function () { t.remove(); }, 1800);
   }
 
+  document.querySelectorAll('[data-i]').forEach(function (el) { el.innerHTML = I(el.getAttribute('data-i')); });
   render();
 })();

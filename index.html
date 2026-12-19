@@ -26,30 +26,30 @@
 
 <main id="stage">
   <section id="home" class="home">
-    <p class="greeting">أهلاً كريم 👋</p>
+    <p class="greeting">أهلاً كريم</p>
     <p class="greeting-sub">اختار التطبيق</p>
 
     <div class="cards">
       <a class="card card-quran" href="#/quran">
-        <span class="card-emoji">📖</span>
+        <span class="card-emoji" data-i="book"></span>
         <span class="card-title">القرآن</span>
         <span class="card-sub">سبعة قراء · ١١٤ سورة · شغل بدون نت</span>
       </a>
 
       <a class="card card-study" href="#/study">
-        <span class="card-emoji">🎓</span>
+        <span class="card-emoji" data-i="cap"></span>
         <span class="card-title">مدرستي</span>
         <span class="card-sub">مذاكرة ونقاط ومكافآت</span>
       </a>
 
       <a class="card card-biz" href="#/business">
-        <span class="card-emoji">🏪</span>
+        <span class="card-emoji" data-i="store"></span>
         <span class="card-title">تجارتي</span>
         <span class="card-sub">أصناف · مخزون · مبيعات · مرتجعات</span>
       </a>
 
       <a class="card card-ai" href="#/ai">
-        <span class="card-emoji">🤖</span>
+        <span class="card-emoji" data-i="sparkles"></span>
         <span class="card-title">المستشار</span>
         <span class="card-sub">متخصص لكل مجال · يحتاج مفتاح API</span>
       </a>
@@ -63,22 +63,23 @@
 
 <nav class="tabbar" id="tabbar">
   <a class="tab" data-route="home" href="#/">
-    <span class="tab-ico">🏠</span><span class="tab-txt">الرئيسية</span>
+    <span class="tab-ico" data-i="home"></span><span class="tab-txt">الرئيسية</span>
   </a>
   <a class="tab" data-route="quran" href="#/quran">
-    <span class="tab-ico">📖</span><span class="tab-txt">القرآن</span>
+    <span class="tab-ico" data-i="book"></span><span class="tab-txt">القرآن</span>
   </a>
   <a class="tab" data-route="study" href="#/study">
-    <span class="tab-ico">🎓</span><span class="tab-txt">مدرستي</span>
+    <span class="tab-ico" data-i="cap"></span><span class="tab-txt">مدرستي</span>
   </a>
   <a class="tab" data-route="business" href="#/business">
-    <span class="tab-ico">🏪</span><span class="tab-txt">تجارتي</span>
+    <span class="tab-ico" data-i="store"></span><span class="tab-txt">تجارتي</span>
   </a>
   <a class="tab" data-route="ai" href="#/ai">
-    <span class="tab-ico">🤖</span><span class="tab-txt">المستشار</span>
+    <span class="tab-ico" data-i="sparkles"></span><span class="tab-txt">المستشار</span>
   </a>
 </nav>
 
+<script src="assets/js/icons.js"></script>
 <script src="assets/js/shell.js"></script>
 </body>
 </html>

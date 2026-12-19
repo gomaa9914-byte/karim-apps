@@ -4,6 +4,7 @@
   'use strict';
 
   var KEY = 'biz.v1';
+  var I = window.I;
   var DEFAULTS = { items: [], sales: [], moves: [], returns: [], version: 1 };
 
   var state = load();
@@ -83,13 +84,13 @@
 
     var low = lowItems();
     if (low.length) {
-      html += '<div class="lowbox"><div class="row between" style="margin-bottom:6px"><b>⚠️ أصناف قرّبت تخلص</b><span class="badge red">' + low.length + '</span></div>';
+      html += '<div class="lowbox"><div class="row between" style="margin-bottom:6px"><b class="h-ico">' + I('warning') + ' أصناف قرّبت تخلص</b><span class="badge red">' + low.length + '</span></div>';
       low.slice(0, 8).forEach(function (i) {
         html += '<div class="lowrow"><span>' + esc(i.name) + '</span><span style="color:#ffb3b3">باقي ' + n(i.qty) + ' ' + esc(i.unit || '') + '</span></div>';
       });
       html += '<button class="btn sm block ghost" style="margin-top:8px" data-act="go" data-view="stockin">زوّد المخزون</button></div>';
     } else if (state.items.length) {
-      html += '<div class="card" style="border-color:rgba(126,217,87,.3);background:rgba(126,217,87,.08)"><b>✅ المخزون كله فوق الحد</b></div>';
+      html += '<div class="card okbox" style="border-color:rgba(126,217,87,.3);background:rgba(126,217,87,.08)"><b>' + I('check') + ' المخزون كله فوق الحد</b></div>';
     }
 
     html += '<div class="card"><h2>آخر عمليات البيع</h2>';
@@ -198,7 +199,7 @@
       '<div class="row" style="gap:8px"><input id="bcInput" placeholder="رقم الباركود" inputmode="numeric" style="flex:1">' +
       '<button class="btn primary" data-act="bc-find">بحث</button></div>' +
       '<div id="bcResult" style="margin-top:10px"></div>' +
-      '<button class="btn block ghost" style="margin-top:10px" id="scanBtn" data-act="scan-cam" hidden>📷 امسح بالكاميرا</button>' +
+      '<button class="btn block ghost" style="margin-top:10px" id="scanBtn" data-act="scan-cam" hidden>' + I('camera') + ' امسح بالكاميرا</button>' +
       '<video id="scanVideo" style="width:100%;border-radius:14px;margin-top:10px;display:none" playsinline muted></video>' +
       '<div class="mini muted" id="scanNote" style="margin-top:8px"></div>' +
       '</div>';

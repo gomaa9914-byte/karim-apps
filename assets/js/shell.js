@@ -49,6 +49,11 @@
     }
   }
 
+  // رسم الأيقونات
+  document.querySelectorAll('[data-i]').forEach(function (el) {
+    el.innerHTML = window.I(el.getAttribute('data-i'));
+  });
+
   window.addEventListener('hashchange', route);
   route();
 

@@ -1,3 +1,4 @@
+.ico{width:1.15em;height:1.15em;display:inline-block;vertical-align:-.18em;flex:0 0 auto;overflow:visible}
 [hidden]{display:none !important}
 :root{
   --bg:#071f1c;
@@ -8,6 +9,9 @@
   --text:#f2fbf8;
   --muted:#9fc4bb;
   --gold:#e9b949;
+  --green:#7ed957;
+  --blue:#5ab2ff;
+  --purple:#c48cff;
   --gold-soft:rgba(233,185,73,.16);
   --radius:18px;
   --tabbar-h:62px;
@@ -68,7 +72,12 @@ button{font-family:inherit}
 .card:active{transform:scale(.985);background:rgba(255,255,255,.10)}
 .card-title{grid-area:title;font-size:19px;font-weight:800}
 .card-sub{grid-area:sub;font-size:12.5px;color:var(--muted);line-height:1.5}
-.card-emoji{grid-area:emoji;font-size:34px;line-height:1}
+.card-emoji{grid-area:emoji;line-height:1;display:flex;align-items:center}
+.card-emoji .ico{width:34px;height:34px;vertical-align:0}
+.card-quran .card-emoji{color:var(--gold)}
+.card-study .card-emoji{color:var(--green)}
+.card-biz .card-emoji{color:var(--blue)}
+.card-ai .card-emoji{color:var(--purple)}
 .card-quran{border-color:rgba(233,185,73,.30);background:linear-gradient(135deg,rgba(233,185,73,.16),rgba(233,185,73,.03))}
 .card-study{border-color:rgba(126,217,87,.28);background:linear-gradient(135deg,rgba(126,217,87,.15),rgba(126,217,87,.03))}
 .card-biz{border-color:rgba(90,178,255,.28);background:linear-gradient(135deg,rgba(90,178,255,.15),rgba(90,178,255,.03))}
@@ -92,6 +101,7 @@ button{font-family:inherit}
   height:var(--tabbar-h);
   color:var(--muted);font-size:10.5px;font-weight:600;
 }
-.tab-ico{font-size:19px;line-height:1;filter:grayscale(.5);opacity:.85}
+.tab-ico{line-height:1;display:flex;align-items:center;opacity:.85}
+.tab-ico .ico{width:22px;height:22px;vertical-align:0}
 .tab.active{color:var(--gold)}
-.tab.active .tab-ico{filter:none;opacity:1;transform:translateY(-1px)}
+.tab.active .tab-ico{opacity:1;transform:translateY(-1px)}

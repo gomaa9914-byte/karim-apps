@@ -6,6 +6,7 @@
   var SURAHS = window.SURAHS || [];
   var RECITERS = window.RECITERS || [];
   var CACHE = 'quran-audio-v1';
+  var I = window.I;
   var PREF = 'quran.pref.v1';
 
   var audio = new Audio();
@@ -83,7 +84,7 @@
         '<div class="no">' + s.n + '</div>' +
         '<div class="info"><b>' + esc(s.ar) + '</b><span>' + s.ayahs + ' آية · ' + esc(s.type) +
         (isCached ? ' · <span class="off">متاحة بدون نت</span>' : '') + '</span></div>' +
-        '<button class="play" data-play="' + s.n + '" aria-label="تشغيل ' + esc(s.ar) + '">' + (isCur && !audio.paused ? '⏸' : '▶') + '</button>' +
+        '<button class="play" data-play="' + s.n + '" aria-label="تشغيل ' + esc(s.ar) + '">' + (isCur && !audio.paused ? I('pause') : I('play')) + '</button>' +
         '</div>';
     });
     document.getElementById('view').innerHTML = html;
@@ -147,7 +148,7 @@
   }
 
   function updatePlayBtn() {
-    document.getElementById('playBtn').textContent = audio.paused ? '▶' : '⏸';
+    document.getElementById('playBtn').innerHTML = audio.paused ? I('play') : I('pause');
   }
 
   function setTitle(t) {
@@ -214,5 +215,7 @@
     }).catch(function () {});
   }
 
+  document.querySelectorAll('[data-i]').forEach(function (el) { el.innerHTML = I(el.getAttribute('data-i')); });
+  updatePlayBtn();
   renderList();
 })();

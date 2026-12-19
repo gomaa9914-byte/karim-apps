@@ -36,6 +36,9 @@
   .player .title small{display:block;font-size:11px;color:var(--muted);font-weight:400}
   .pbtn{width:44px;height:44px;flex:0 0 44px;border-radius:14px;border:0;font-size:16px;
     background:rgba(255,255,255,.10);color:#fff}
+  .pbtn .ico{width:22px;height:22px;vertical-align:0}
+  .pbtn.main .ico{width:24px;height:24px}
+  .surah .play .ico{width:18px;height:18px;vertical-align:0}
   .pbtn.main{background:linear-gradient(160deg,#f0c65e,#cf9a25);color:#241a05;font-size:18px}
   .seek{height:22px;display:flex;align-items:center;cursor:pointer;margin-top:2px}
   .seek .track{height:6px;background:rgba(0,0,0,.42);border-radius:999px;flex:1;overflow:hidden;box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
@@ -60,11 +63,11 @@
 
   <div class="player">
     <div class="line">
-      <button class="pbtn" id="prevBtn" aria-label="السورة السابقة">⏮</button>
-      <button class="pbtn main" id="playBtn" aria-label="تشغيل">▶</button>
-      <button class="pbtn" id="nextBtn" aria-label="السورة اللي بعدها">⏭</button>
+      <button class="pbtn" id="prevBtn" aria-label="السورة السابقة" data-i="prev"></button>
+      <button class="pbtn main" id="playBtn" aria-label="تشغيل" data-i="play"></button>
+      <button class="pbtn" id="nextBtn" aria-label="السورة اللي بعدها" data-i="next"></button>
       <div class="title" id="nowTitle">اختار سورة<small id="nowSub"></small></div>
-      <button class="pbtn" id="dlBtn" aria-label="تحميل للسورة">⬇</button>
+      <button class="pbtn" id="dlBtn" aria-label="تحميل للسورة" data-i="download"></button>
     </div>
     <div class="seek" id="seek"><div class="track"><div class="fill" id="seekFill"></div></div></div>
     <div class="times"><span id="curTime">0:00</span><span id="durTime">0:00</span></div>
@@ -73,6 +76,7 @@
   <div class="note">التلاوات من mp3quran.net — بتشتغل من النت أول مرة، وبعد ما تحمّلها بتشتغل بدون نت.</div>
 </div>
 
+<script src="../../assets/js/icons.js"></script>
 <script src="data.js"></script>
 <script src="app.js"></script>
 </body>

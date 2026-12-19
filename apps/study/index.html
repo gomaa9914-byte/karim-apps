@@ -43,6 +43,17 @@
   .claim{display:flex;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--line);
     border-radius:14px;padding:11px;margin-bottom:8px}
   .mini{font-size:11.5px;color:var(--muted)}
+  .subject-h .sh-ico .ico{width:20px;height:20px;color:var(--gold)}
+  .task .tick .ico{width:22px;height:22px;vertical-align:0}
+  .task.done .tick .ico{color:#0b2a08}
+  .r-ico .ico{width:26px;height:26px;color:var(--gold);vertical-align:0}
+  .big-ico .ico{width:24px;height:24px;color:var(--gold);vertical-align:0}
+  .lock-ico{margin-bottom:8px}
+  .lock-ico .ico{width:38px;height:38px;color:var(--gold);vertical-align:0}
+  .badge .ico{width:14px;height:14px;vertical-align:0}
+  .hero .streak .ico{color:#ff9d5c}
+  .seg button .ico{width:16px;height:16px;vertical-align:-.2em;margin-inline-end:4px}
+  .claim .big-ico .ico{color:var(--gold)}
 </style>
 </head>
 <body>
@@ -52,13 +63,13 @@
       <h1 id="hello">مدرستي</h1>
       <div class="sub" id="dateLine"></div>
     </div>
-    <div class="badge gold" id="pointsBadge">⭐ 0</div>
+    <div class="badge gold" id="pointsBadge"></div>
   </header>
 
   <nav class="seg" id="seg">
     <button data-view="tasks" class="on">المهام</button>
     <button data-view="rewards">المكافآت</button>
-    <button data-view="parent">👩 للوالدين</button>
+    <button data-view="parent"><span data-i="users"></span> للوالدين</button>
   </nav>
 
   <main class="scroll" id="view"></main>
@@ -68,6 +79,7 @@
   <div class="sheet" id="sheet"></div>
 </div>
 
+<script src="../../assets/js/icons.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

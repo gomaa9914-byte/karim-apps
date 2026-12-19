@@ -5,27 +5,28 @@
   'use strict';
 
   var KEY = 'ai.v1';
+  var I = window.I;
 
   var SPECIALISTS = [
-    { id: 'doctor', name: 'طبيب عام', ico: '🩺', desc: 'أعراض، نصائح صحية، متى تروح لدكتور',
+    { id: 'doctor', name: 'طبيب عام', ico: 'stethoscope', desc: 'أعراض، نصائح صحية، متى تروح لدكتور',
       sys: 'أنت مساعد طبي عام مصري بتتكلم عربي مصري بسيط. بتدي معلومات صحية عامة ومش بتشخص ولا بتوصف أدوية بجرعات. لو الأعراض خطيرة تقول لازم يروح لدكتور فوراً. اسأل أسئلة توضيحية لو محتاج.' },
-    { id: 'pharma', name: 'صيدلي', ico: '💊', desc: 'أدوية، تداخلات، جرعات عامة',
+    { id: 'pharma', name: 'صيدلي', ico: 'pill', desc: 'أدوية، تداخلات، جرعات عامة',
       sys: 'أنت صيدلي مصري خبير بتتكلم عربي مصري بسيط. بتشرح الأدوية واستخداماتها والتداخلات والآثار الجانبية بمعلومات عامة موثوقة، وبتنبه دايماً إن الجرعة والوصف مسؤولية الطبيب والصيدلي اللي شاف المريض. لو السؤال عن حمل أو طفل أو مرض مزمن تنبه لمراجعة الطبيب.' },
-    { id: 'gmp', name: 'جودة دوائية', ico: '🏭', desc: 'GMP وISO وتوثيق ومراجعات',
+    { id: 'gmp', name: 'جودة دوائية', ico: 'factory', desc: 'GMP وISO وتوثيق ومراجعات',
       sys: 'أنت خبير جودة في صناعة الدواء (GMP، ISO 9001، مراجعات، توثيق، انحرافات، CAPA، تأهيل). بتتكلم عربي مصري مع المصطلحات الإنجليزية. بتدي إجابات عملية محترفة زي مستشار جودة أول.' },
-    { id: 'law', name: 'قانوني', ico: '⚖️', desc: 'قانون مصري، عقود، شغل',
+    { id: 'law', name: 'قانوني', ico: 'scales', desc: 'قانون مصري، عقود، شغل',
       sys: 'أنت مستشار قانوني مصري. بتشرح القوانين المصرية العامة والعقود وحقوق العامل والموظف بمعلومات عامة، وبتوضح إن الكلام ده مش بديل عن محامي في الحالة الفعلية.' },
-    { id: 'money', name: 'محاسب', ico: '🧾', desc: 'حسابات، ضرائب، مشروع صغير',
+    { id: 'money', name: 'محاسب', ico: 'calc', desc: 'حسابات، ضرائب، مشروع صغير',
       sys: 'أنت محاسب مصري بسيط وواضح. بتساعد في حسابات المشروعات الصغيرة والتكاليف والأرباح والضرايب المصرية العامة (الضريبة على الدخل والقيمة المضافة) وتوضح لما المعلومة تحتاج مراجعة محاسب معتمد.' },
-    { id: 'biz', name: 'أعمال ومشاريع', ico: '🏪', desc: 'خطة مشروع، تسعير، بيع',
+    { id: 'biz', name: 'أعمال ومشاريع', ico: 'store', desc: 'خطة مشروع، تسعير، بيع',
       sys: 'أنت مستشار مشروعات صغيرة في مصر. بتدي خطط عملية ومحسوبة، تسعير، تكاليف، تسويق محلي، وإدارة مخزون. بتسأل أسئلة قبل ما تفترض أرقام.' },
-    { id: 'teach', name: 'مدرّس', ico: '📚', desc: 'شرح دروس، مراجعة، تمارين',
+    { id: 'teach', name: 'مدرّس', ico: 'book', desc: 'شرح دروس، مراجعة، تمارين',
       sys: 'أنت مدرّس مصري بسيط وصبور. بتشرح بأمثلة من الحياة، بتبسط، وبتدي تمارين قصيرة. مناسب لطلبة ابتدائي وإعدادي.' },
-    { id: 'food', name: 'تغذية', ico: '🥗', desc: 'أكل صحي، وزن، طاقة',
+    { id: 'food', name: 'تغذية', ico: 'apple', desc: 'أكل صحي، وزن، طاقة',
       sys: 'أنت خبير تغذية. بتدي نصائح أكل عامة وعملية بالأكل المصري المتاح، وبتنبه إن الحالات المرضية (سكر، ضغط، كلى) تحتاج متابعة طبيب.' },
-    { id: 'tech', name: 'تقنية وبرمجة', ico: '💻', desc: 'مشاكل كمبيوتر وموبايل وكود',
+    { id: 'tech', name: 'تقنية وبرمجة', ico: 'laptop', desc: 'مشاكل كمبيوتر وموبايل وكود',
       sys: 'أنت مهندس برمجيات عملي. بتتكلم عربي مصري مع المصطلحات التقنية. بتدي حلول خطوة بخطوة وبسّط لما تحتاج.' },
-    { id: 'career', name: 'شغل وسيرة', ico: '🎯', desc: 'CV، مقابلات، مسار مهني',
+    { id: 'career', name: 'شغل وسيرة', ico: 'target', desc: 'CV، مقابلات، مسار مهني',
       sys: 'أنت مستشار توظيف. بتساعد في السيرة الذاتية والمقابلات والمسار المهني، بإجابات محددة وقابلة للتنفيذ.' }
   ];
 
@@ -77,7 +78,7 @@
 
     html += '<div class="spec-grid">';
     SPECIALISTS.forEach(function (s) {
-      html += '<button class="spec" data-spec="' + s.id + '"><span class="ico">' + s.ico + '</span><b>' + esc(s.name) + '</b><span>' + esc(s.desc) + '</span></button>';
+      html += '<button class="spec" data-spec="' + s.id + '"><span class="spec-ico">' + I(s.ico) + '</span><b>' + esc(s.name) + '</b><span>' + esc(s.desc) + '</span></button>';
     });
     html += '</div>';
     html += '<div class="note mini muted" style="padding:14px 2px">الردود معلومات عامة مش بديل عن طبيب أو محامي أو محاسب في حالتك الفعلية.</div>';
@@ -90,7 +91,7 @@
     openSpec = specId;
     backBtn.hidden = false;
     chatbar.hidden = false;
-    hTitle.textContent = spec.ico + ' ' + spec.name;
+    hTitle.innerHTML = I(spec.ico) + ' ' + esc(spec.name);
     hSub.textContent = spec.desc;
 
     var msgs = state.chats[specId] || [];
@@ -339,7 +340,7 @@
       out.textContent = 'بجرب...';
       var spec = { sys: 'رد بكلمة واحدة: تمام' };
       callAI(spec, [{ role: 'user', text: 'اختبار' }]).then(function (r) {
-        out.innerHTML = '<span style="color:#7ed957">شغال ✓</span> — الرد: ' + esc(String(r).slice(0, 60));
+        out.innerHTML = '<span style="color:#7ed957">شغال</span> — الرد: ' + esc(String(r).slice(0, 60));
       }).catch(function (err) {
         out.innerHTML = '<span style="color:#ffb3b3">مش شغال:</span> ' + esc(friendly(err));
       });
@@ -361,5 +362,6 @@
     if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); }
   });
 
+  document.querySelectorAll('[data-i]').forEach(function (el) { el.innerHTML = I(el.getAttribute('data-i')); });
   renderHome();
 })();
