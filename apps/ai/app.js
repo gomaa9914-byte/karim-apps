@@ -31,6 +31,115 @@
       sys: 'أنت مستشار توظيف. بتساعد في السيرة الذاتية والمقابلات والمسار المهني، بإجابات محددة وقابلة للتنفيذ.' }
   ];
 
+  /* ---------- المحادثات المحفوظة ---------- */
+  function threadById(id) {
+    for (var i = 0; i < state.threads.length; i++) if (state.threads[i].id === id) return state.threads[i];
+    return null;
+  }
+  function specById(id) {
+    for (var i = 0; i < SPECIALISTS.length; i++) if (SPECIALISTS[i].id === id) return SPECIALISTS[i];
+    return SPECIALISTS[0];
+  }
+  function newThread(specId, title) {
+    var t = {
+      id: 'th' + Math.random().toString(36).slice(2, 9),
+      specId: specId, title: title || '', msgs: [], at: Date.now(), updated: Date.now()
+    };
+    state.threads.unshift(t);
+    save();
+    return t;
+  }
+  function latestThread(specId) {
+    var list = state.threads.filter(function (t) { return t.specId === specId; })
+      .sort(function (a, b) { return b.updated - a.updated; });
+    return list[0] || null;
+  }
+  function plural(n, f) {
+    n = Math.abs(Math.round(Number(n) || 0));
+    if (n === 0) return f[2];
+    var m = n % 100;
+    if (m === 1) return f[0];
+    if (m === 2) return f[1];
+    if (m >= 3 && m <= 10) return f[2];
+    return f[3];
+  }
+  var F_MSG = ['رسالة واحدة', 'رسالتين', 'رسائل', 'رسالة'];
+  function nMsgs(n) { n = Math.round(Number(n) || 0); if (n === 1 || n === 2) return plural(n, F_MSG); return n + ' ' + plural(n, F_MSG); }
+  var MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+  function whenStr(ts) {
+    var d = new Date(ts), now = new Date();
+    var sameDay = d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
+    var y = new Date(now.getTime() - 86400000);
+    var isYest = d.getFullYear() === y.getFullYear() && d.getMonth() === y.getMonth() && d.getDate() === y.getDate();
+    var hm = d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0');
+    if (sameDay) return 'النهاردة ' + hm;
+    if (isYest) return 'أمس ' + hm;
+    return d.getDate() + ' ' + MONTHS[d.getMonth()];
+  }
+  function thrRow(t, withDelete) {
+    var sp = specById(t.specId);
+    return '<div class="thr" data-thread="' + t.id + '">' + I(sp.ico) +
+      '<div class="grow"><div class="t-name">' + esc(t.title || 'محادثة جديدة') + '</div>' +
+      '<div class="t-sub">' + esc(sp.name) + ' · ' + whenStr(t.updated) + ' · ' + nMsgs(t.msgs.length) + '</div></div>' +
+      (withDelete ? '<button class="x" data-del-thread="' + t.id + '" aria-label="حذف">' + I('close') + '</button>' : '') +
+      '</div>';
+  }
+
+  /* ---------- القوالب الجاهزة ---------- */
+  var NO_INVENT = '\n\nمهم: لو أي معلومة ناقصة سيبها بين قوسين مربعة [ ] ومتخترعش أرقام أو أسماء أو تواريخ. اكتب بالعربي المصري الواضح، وبعناوين ونقط مرتبة، وجاهز للنسخ في Word.';
+  var TEMPLATES = [
+    { id: 'sop', name: 'إجراء SOP', ico: 'pen', specId: 'gmp',
+      prompt: 'اكتب إجراء تشغيلي معياري (SOP) كامل جاهز للاعتماد، بالشكل المعتاد في شركات الأدوية: الغرض، النطاق، المسؤوليات، التعريفات، الإجراء خطوة بخطوة بترقيم، التوثيق والسجلات، الانحرافات، ومراجع. استخدم لغة رسمية دقيقة.',
+      fields: [{ k: 'name', label: 'اسم الإجراء' }, { k: 'dept', label: 'الإدارة / القسم' }, { k: 'goal', label: 'الغرض منه' }, { k: 'steps', label: 'الخطوات الأساسية (سطر لكل خطوة)', multi: 1 }] },
+    { id: 'dev', name: 'تقرير انحراف', ico: 'warning', specId: 'gmp',
+      prompt: 'اكتب تقرير انحراف (Deviation Report) كامل: وصف الانحراف، التاريخ والمكان، المنتج/الدفعة، الإجراء الفوري اللي اتاخد، تقييم الأثر على الجودة، التصنيف (Major/Minor/Critical) مع السبب، والإجراءات المطلوبة.',
+      fields: [{ k: 'what', label: 'إيه اللي حصل', multi: 1 }, { k: 'when', label: 'إمتى وفين' }, { k: 'product', label: 'المنتج / الدفعة (لو موجود)' }, { k: 'action', label: 'الإجراء الفوري اللي اتاخد', multi: 1 }] },
+    { id: 'capa', name: 'CAPA', ico: 'target', specId: 'gmp',
+      prompt: 'اكتب خطة CAPA كاملة: وصف المشكلة، السبب الجذري، الإجراء التصحيحي (Correction)، الإجراء التصحيحي الجذري (Corrective Action)، الإجراء الوقائي (Preventive Action)، المسؤول والتاريخ لكل بند، وطريقة التحقق من الفعالية.',
+      fields: [{ k: 'problem', label: 'المشكلة', multi: 1 }, { k: 'root', label: 'السبب الجذري (لو معروف)' }, { k: 'why', label: 'نتايج التحقيق أو الـ 5 Whys (لو موجودة)', multi: 1 }] },
+    { id: 'inv', name: 'تقرير تحقيق', ico: 'search', specId: 'gmp',
+      prompt: 'اكتب تقرير تحقيق (Investigation Report) بأسلوب 5 Whys وIshikawa: الوقائع، جمع البيانات، تحليل الأسباب المحتملة (إنسان/ماكينة/مادة/طريقة/قياس/بيئة)، السبب الجذري المرجح، والاستنتاجات.',
+      fields: [{ k: 'topic', label: 'موضوع التحقيق' }, { k: 'facts', label: 'الوقائع والملاحظات', multi: 1 }, { k: 'data', label: 'بيانات أو أرقام متاحة', multi: 1 }] },
+    { id: 'audit', name: 'تقرير مراجعة', ico: 'check', specId: 'gmp',
+      prompt: 'اكتب تقرير مراجعة داخلية (Audit Report): النطاق والمعايير، الملاحظات مقسمة (Critical/Major/Minor/Observation)، الدليل لكل ملاحظة، والإجراء المطلوب والمسؤول.',
+      fields: [{ k: 'scope', label: 'نطاق المراجعة' }, { k: 'find', label: 'الملاحظات اللي لقيتها', multi: 1 }] },
+    { id: 'month', name: 'تقرير شهري', ico: 'chart', specId: 'biz',
+      prompt: 'اكتب تقرير شهري لصاحب مشروع صغير: ملخص تنفيذي في 3 سطور، أرقام الشهر (مبيعات، تكلفة، ربح)، أفضل وأضعف الأصناف، أسباب أي تغير، وخطة الشهر الجاي في نقاط قابلة للتنفيذ.',
+      fields: [{ k: 'month', label: 'الشهر' }, { k: 'sales', label: 'المبيعات والتكلفة والأرباح', multi: 1 }, { k: 'notes', label: 'حاجات حصلت في الشهر', multi: 1 }] },
+    { id: 'min', name: 'محضر اجتماع', ico: 'users', specId: 'biz',
+      prompt: 'اكتب محضر اجتماع رسمي: التاريخ والحضور، جدول الأعمال، ملخص النقاش لكل بند، القرارات، ومهام محددة بمسؤول وتاريخ تسليم.',
+      fields: [{ k: 'date', label: 'التاريخ والمكان' }, { k: 'who', label: 'الحضور' }, { k: 'agenda', label: 'بنود الاجتماع والنقاش', multi: 1 }] }
+  ];
+  function tplById(id) {
+    for (var i = 0; i < TEMPLATES.length; i++) if (TEMPLATES[i].id === id) return TEMPLATES[i];
+    return null;
+  }
+  function buildPrompt(t, v) {
+    var parts = t.fields.map(function (f) { return '- ' + f.label + ': ' + ((v[f.k] || '').trim() || '[ ]'); }).join('\n');
+    return t.prompt + '\n\nالبيانات المتاحة:\n' + parts + NO_INVENT;
+  }
+  function templateSheet(id) {
+    var t = tplById(id);
+    if (!t) return;
+    var html = '<h3>' + I(t.ico) + ' ' + esc(t.name) + '</h3>';
+    t.fields.forEach(function (f) {
+      html += '<label class="field"><span>' + esc(f.label) + '</span>' +
+        (f.multi ? '<textarea id="tf-' + f.k + '" rows="3"></textarea>' : '<input id="tf-' + f.k + '">') + '</label>';
+    });
+    html += '<div class="mini muted" style="margin:2px 0 12px">املا اللي تعرفه وسيب الباقي فاضي — الذكاء الاصطناعي هيحط مكانه [ ] بدل ما يخترع.</div>';
+    html += '<div class="actions"><button class="btn ghost" data-act="close">إلغاء</button>' +
+      '<button class="btn primary" data-act="use-tpl" data-tpl="' + t.id + '">إنشاء</button></div>';
+    openSheet(html);
+  }
+  function threadsSheet() {
+    var list = state.threads.slice().sort(function (a, b) { return b.updated - a.updated; });
+    var html = '<h3>المحادثات المحفوظة</h3>';
+    if (!list.length) html += '<div class="mini muted">لسه مفيش محادثات محفوظة.</div>';
+    else list.forEach(function (t) { html += thrRow(t, true); });
+    html += '<div class="actions" style="margin-top:12px"><button class="btn ghost" data-act="close">تمام</button></div>';
+    openSheet(html);
+  }
+
   function contactHTML() {
     return '<div class="contact">' +
       '<a href="tel:+201126214046">' + I('phone') + ' +20 112 621 4046</a>' +
@@ -44,14 +153,30 @@
 
   var state = load();
   var openSpec = null;
+  var openThreadId = null;
 
   function load() {
-    var base = { provider: 'gemini', baseUrl: '', model: '', apiKey: '', chats: {} };
+    var base = { provider: 'gemini', baseUrl: '', model: '', apiKey: '', chats: {}, threads: [] };
     try {
       var s = JSON.parse(localStorage.getItem(KEY) || 'null');
       if (!s) return base;
       Object.keys(base).forEach(function (k) { if (s[k] === undefined) s[k] = base[k]; });
       if (!s.chats || typeof s.chats !== 'object') s.chats = {};
+      if (!Array.isArray(s.threads)) s.threads = [];
+      // ترحيل المحادثات القديمة (محادثة واحدة لكل متخصص) لمحادثات محفوظة
+      if (!s.threads.length && s.chats && Object.keys(s.chats).length) {
+        Object.keys(s.chats).forEach(function (sid) {
+          var msgs = s.chats[sid] || [];
+          if (!msgs.length) return;
+          var first = msgs.filter(function (m) { return m.role === 'user'; })[0];
+          s.threads.push({
+            id: 'th' + Math.random().toString(36).slice(2, 9), specId: sid,
+            title: first ? String(first.text).slice(0, 44) : 'محادثة',
+            msgs: msgs.slice(), at: Date.now(), updated: Date.now()
+          });
+        });
+        s.chats = {};
+      }
       return s;
     } catch (e) { return base; }
   }
@@ -66,13 +191,16 @@
   var view = document.getElementById('view');
   var chatbar = document.getElementById('chatbar');
   var backBtn = document.getElementById('backBtn');
+  var newBtn = document.getElementById('newBtn');
   var hTitle = document.getElementById('hTitle');
   var hSub = document.getElementById('hSub');
 
   function renderHome() {
     openSpec = null;
+    openThreadId = null;
     chatbar.hidden = true;
     backBtn.hidden = true;
+    if (newBtn) newBtn.hidden = true;
     hTitle.textContent = 'المساعد الذكي';
     hSub.textContent = 'متخصص لكل مجال';
 
@@ -88,7 +216,24 @@
         (state.model ? ' · ' + esc(state.model) : '') + '</span><span class="badge green">جاهز</span></div></div>';
     }
 
-    html += '<div class="spec-grid">';
+    html += '<div class="sec-h"><h2>' + I('sparkles') + ' قوالب جاهزة</h2></div><div class="tpl-grid">';
+    TEMPLATES.forEach(function (t) {
+      html += '<button class="tpl" data-tpl="' + t.id + '">' + I(t.ico) + '<b>' + esc(t.name) + '</b></button>';
+    });
+    html += '</div>';
+
+    html += '<div class="sec-h"><h2>' + I('book') + ' محادثاتي المحفوظة</h2>' +
+      (state.threads.length ? '<button data-act="all-threads">الكل (' + state.threads.length + ')</button>' : '') + '</div>';
+    if (!state.threads.length) {
+      html += '<div class="card"><div class="mini muted">لسه مفيش محادثات. افتح متخصص أو قالب وابدأ، وكل حاجة بتتحفظ لوحدها على الموبايل.</div></div>';
+    } else {
+      var recent = state.threads.slice().sort(function (a, b) { return b.updated - a.updated; }).slice(0, 3);
+      html += '<div class="card" style="padding:4px 14px">';
+      recent.forEach(function (t) { html += thrRow(t, false); });
+      html += '</div>';
+    }
+
+    html += '<div class="sec-h"><h2>' + I('users') + ' المتخصصين</h2></div><div class="spec-grid">';
     SPECIALISTS.forEach(function (s) {
       html += '<button class="spec" data-spec="' + s.id + '"><span class="spec-ico">' + I(s.ico) + '</span><b>' + esc(s.name) + '</b><span>' + esc(s.desc) + '</span></button>';
     });
@@ -98,16 +243,27 @@
     view.innerHTML = html;
   }
 
-  function renderChat(specId) {
-    var spec = SPECIALISTS.find(function (s) { return s.id === specId; });
-    if (!spec) return renderHome();
+  function openSpecChat(specId, forceNew) {
+    var t = forceNew ? null : latestThread(specId);
+    if (!t) t = newThread(specId, '');
     openSpec = specId;
+    openThreadId = t.id;
+    renderChat(t.id);
+  }
+
+  function renderChat(threadId) {
+    var th = threadById(threadId);
+    if (!th) return renderHome();
+    var spec = specById(th.specId);
+    openSpec = th.specId;
+    openThreadId = th.id;
     backBtn.hidden = false;
+    if (newBtn) newBtn.hidden = false;
     chatbar.hidden = false;
     hTitle.innerHTML = I(spec.ico) + ' ' + esc(spec.name);
-    hSub.textContent = spec.desc;
+    hSub.textContent = th.title || spec.desc;
 
-    var msgs = state.chats[specId] || [];
+    var msgs = th.msgs || [];
     var html = '';
     if (!hasKey()) {
       html += '<div class="warn"><b>محتاج مفتاح API الأول.</b><br>روح الإعدادات وحط المفتاح، وبعدها اسأل براحتك.</div>' +
@@ -123,6 +279,8 @@
     html += '<div id="typing"></div>';
     view.innerHTML = html;
     view.scrollTop = view.scrollHeight;
+    var inp0 = document.getElementById('input');
+    if (inp0) inp0.value = (!msgs.length && th.draft) ? th.draft : '';
   }
 
   /* ---------- النداء للـ API ---------- */
@@ -234,30 +392,42 @@
   }
 
   function send() {
-    if (!openSpec) return;
-    if (!hasKey()) { openSheet(settingsSheet()); return; }
     var input = document.getElementById('input');
     var text = (input.value || '').trim();
     if (!text) return;
-    var spec = SPECIALISTS.find(function (s) { return s.id === openSpec; });
-    var msgs = state.chats[openSpec] = state.chats[openSpec] || [];
-    msgs.push({ role: 'user', text: text });
     input.value = '';
+    sendText(text);
+  }
+
+  function sendText(text) {
+    var th = threadById(openThreadId);
+    if (!th) return;
+    if (!hasKey()) { openSheet(settingsSheet()); return; }
+    text = String(text || '').trim();
+    if (!text) return;
+    var spec = specById(th.specId);
+    var msgs = th.msgs;
+    msgs.push({ role: 'user', text: text });
+    th.draft = '';
+    if (!th.title) th.title = text.slice(0, 44);
+    th.updated = Date.now();
     save();
-    renderChat(openSpec);
+    renderChat(th.id);
     var typing = document.getElementById('typing');
     if (typing) typing.innerHTML = '<div class="typing">بيفكر...</div>';
 
     var history = msgs.slice(-12).map(function (m) { return { role: m.role === 'error' ? 'assistant' : m.role, text: m.text }; });
 
     Promise.resolve().then(function () { return callAI(spec, history); }).then(function (reply) {
-      msgs.push({ role: 'assistant', text: reply });
+      msgs.push({ role: 'assistant', text: reply, at: Date.now() });
+      th.updated = Date.now();
       save();
-      renderChat(openSpec);
+      if (openThreadId === th.id) renderChat(th.id);
     }).catch(function (err) {
-      msgs.push({ role: 'error', text: 'مشكلة: ' + friendly(err) });
+      msgs.push({ role: 'error', text: 'مشكلة: ' + friendly(err), at: Date.now() });
+      th.updated = Date.now();
       save();
-      renderChat(openSpec);
+      if (openThreadId === th.id) renderChat(th.id);
     });
   }
 
@@ -320,15 +490,42 @@
     if (!el) return;
     var act = el.dataset.act;
     if (act === 'close') { closeSheet(); return; }
+    if (act === 'use-tpl') {
+      var tpl = tplById(el.dataset.tpl);
+      if (!tpl) return;
+      var vals = {};
+      tpl.fields.forEach(function (f) {
+        var fe = document.getElementById('tf-' + f.k);
+        vals[f.k] = fe ? fe.value : '';
+      });
+      var promptText = buildPrompt(tpl, vals);
+      closeSheet();
+      openSpecChat(tpl.specId, true);
+      var inp = document.getElementById('input');
+      if (hasKey()) {
+        if (inp) inp.value = '';
+        sendText(promptText);
+      } else {
+        var cur = threadById(openThreadId);
+        if (cur) {
+          cur.draft = promptText;
+          cur.title = tpl.name + (vals.name || vals.topic || vals.problem || vals.scope || vals.month ? ' — ' + (vals.name || vals.topic || vals.problem || vals.scope || vals.month) : '');
+          save();
+        }
+        if (inp) inp.value = promptText;
+        openSheet(settingsSheet());
+      }
+      return;
+    }
     if (act === 'save-settings') {
       readSettings(); closeSheet();
-      if (openSpec) renderChat(openSpec); else renderHome();
+      if (openThreadId && threadById(openThreadId)) renderChat(openThreadId); else renderHome();
       return;
     }
     if (act === 'clear-key') {
       if (!confirm('مسح المفتاح من الموبايل؟')) return;
       state.apiKey = ''; save(); closeSheet();
-      if (openSpec) renderChat(openSpec); else renderHome();
+      if (openThreadId && threadById(openThreadId)) renderChat(openThreadId); else renderHome();
       return;
     }
     if (act === 'load-models') {
@@ -363,16 +560,48 @@
   });
 
   /* ---------- أحداث عامة ---------- */
+  function openThreadRow(e) {
+    var del = e.target.closest('[data-del-thread]');
+    if (del) {
+      if (!confirm('حذف المحادثة؟')) return true;
+      state.threads = state.threads.filter(function (t) { return t.id !== del.dataset.delThread; });
+      save();
+      if (openThreadId === del.dataset.delThread) { openThreadId = null; renderHome(); }
+      else if (sheetBack.classList.contains('open')) threadsSheet();
+      else renderHome();
+      return true;
+    }
+    var row = e.target.closest('[data-thread]');
+    if (row) {
+      closeSheet();
+      var th = threadById(row.dataset.thread);
+      if (th) { openSpec = th.specId; openThreadId = th.id; renderChat(th.id); }
+      return true;
+    }
+    return false;
+  }
+
   view.addEventListener('click', function (e) {
+    if (openThreadRow(e)) return;
     var sp = e.target.closest('[data-spec]');
-    if (sp) { renderChat(sp.dataset.spec); return; }
+    if (sp) { openSpecChat(sp.dataset.spec); return; }
+    var tp = e.target.closest('[data-tpl]');
+    if (tp) { templateSheet(tp.dataset.tpl); return; }
     var el = e.target.closest('[data-act]');
-    if (el && el.dataset.act === 'settings') openSheet(settingsSheet());
-    if (el && el.dataset.act === 'about') openSheet('<h3>عن التطبيق</h3>' + aboutHTML() + '<div class="actions" style="margin-top:14px"><button class="btn ghost" data-act="close">تمام</button></div>');
+    if (!el) return;
+    if (el.dataset.act === 'settings') { openSheet(settingsSheet()); return; }
+    if (el.dataset.act === 'all-threads') { threadsSheet(); return; }
+    if (el.dataset.act === 'about') openSheet('<h3>عن التطبيق</h3>' + aboutHTML() + '<div class="actions" style="margin-top:14px"><button class="btn ghost" data-act="close">تمام</button></div>');
+  });
+
+  /* أزرار الشيت (قوالب + محادثات) */
+  sheet.addEventListener('click', function (e) {
+    if (openThreadRow(e)) return;
   });
 
   document.getElementById('settingsBtn').addEventListener('click', function () { openSheet(settingsSheet()); });
   backBtn.addEventListener('click', renderHome);
+  if (newBtn) newBtn.addEventListener('click', function () { if (openSpec) openSpecChat(openSpec, true); });
   document.getElementById('sendBtn').addEventListener('click', send);
   document.getElementById('input').addEventListener('keydown', function (e) {
     if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); }
