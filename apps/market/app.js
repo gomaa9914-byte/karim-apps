@@ -156,6 +156,11 @@
       ? (info.phase === 'pre' ? 'مزاد الافتتاح' : info.phase === 'auction' ? 'مزاد الإغلاق' : 'الجلسة شغالة')
       : 'السوق مقفول';
     var right = '';
+    if (s.mkt === 'crypto') {
+      return '<div class="sess"><div class="row between"><span class="badge green">' + I('clock') + ' السوق شغال ٢٤/٧</span>' +
+        '<span class="mini muted">كريبتو — مفيش جلسة ولا إغلاق</span></div>' +
+        '<div class="mini" style="margin-top:6px">الأسعار بتتداول على مدار الساعة، فمفيش وقت إغلاق تحسب عليه.</div></div>';
+    }
     if (info.open && info.msToClose) {
       var mins = Math.max(0, Math.round(info.msToClose / 60000));
       right = 'باقي ' + arDigits(Math.floor(mins / 60)) + ':' + arDigits(String(mins % 60).padStart(2, '0')) + ' على الإغلاق';
