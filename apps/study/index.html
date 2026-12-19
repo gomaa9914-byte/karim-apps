@@ -54,6 +54,40 @@
   .hero .streak .ico{color:#ff9d5c}
   .seg button .ico{width:16px;height:16px;vertical-align:-.2em;margin-inline-end:4px}
   .claim .big-ico .ico{color:var(--gold)}
+
+  /* شريط الأقسام: 4 أعمدة ثابتة، مفيش قص ولا سكرول */
+  .seg.four{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:10px 12px}
+  .seg.four button{padding:11px 4px;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  /* المؤقت */
+  .timer-card{padding:16px 14px 18px}
+  .ring{position:relative;width:min(232px,62vw);aspect-ratio:1;margin:2px auto 6px}
+  .ring svg{width:100%;height:100%;display:block}
+  .ring .bg{fill:none;stroke:rgba(255,255,255,.09);stroke-width:9}
+  .ring .fg{fill:none;stroke:url(#tgrad);stroke-width:9;stroke-linecap:round;transition:stroke-dashoffset .4s linear}
+  .ring-txt{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+  .ring-txt #tClock{font-size:clamp(34px,11vw,46px);font-weight:900;letter-spacing:1px;color:#fff;direction:ltr;font-variant-numeric:tabular-nums}
+  .ring-txt .mini{font-size:12px;color:var(--muted)}
+  .chips{display:flex;flex-wrap:wrap;gap:7px;justify-content:center;margin-top:10px}
+  .chip{
+    border:1px solid var(--line);background:rgba(255,255,255,.05);color:var(--muted);
+    border-radius:999px;padding:9px 13px;font-size:13px;font-weight:700;font-family:inherit;
+  }
+  .chip.on{background:rgba(233,185,73,.18);color:var(--gold);border-color:rgba(233,185,73,.45)}
+  /* تقرير الأسبوع */
+  .kpi{flex:1;text-align:center;background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:14px;padding:9px 4px}
+  .kpi b{display:block;font-size:19px;color:#ffd875}
+  .kpi span{display:block;font-size:10.5px;color:var(--muted);margin-top:2px}
+  .wk{display:flex;align-items:flex-end;gap:6px;height:104px;margin-top:6px}
+  .wb{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:3px}
+  .wb i{display:block;width:100%;max-width:26px;border-radius:6px 6px 3px 3px;background:linear-gradient(180deg,#f0c65e,#7ed957);min-height:4px}
+  .wb b{font-size:10.5px;color:var(--muted);font-weight:700}
+  .wb span{font-size:10px;color:var(--muted)}
+  .wb.today span{color:var(--gold);font-weight:800}
+  .wb.today i{background:linear-gradient(180deg,#ffe08a,#7ed957);box-shadow:0 0 0 1px rgba(233,185,73,.5)}
+  .subj-row{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--line);font-size:13px}
+  .subj-row .ico{width:17px;height:17px;color:var(--gold)}
+  .sess{display:flex;align-items:center;gap:8px;padding:7px 0;border-top:1px solid var(--line);font-size:13px}
+  .sess .ico{width:16px;height:16px;color:var(--gold)}
 </style>
 </head>
 <body>
@@ -66,10 +100,11 @@
     <div class="badge gold" id="pointsBadge"></div>
   </header>
 
-  <nav class="seg" id="seg">
+  <nav class="seg four" id="seg">
     <button data-view="tasks" class="on">المهام</button>
-    <button data-view="rewards">المكافآت</button>
-    <button data-view="parent"><span data-i="users"></span> للوالدين</button>
+    <button data-view="timer">المؤقت</button>
+    <button data-view="rewards">مكافآت</button>
+    <button data-view="parent">الوالدين</button>
   </nav>
 
   <main class="scroll" id="view"></main>
