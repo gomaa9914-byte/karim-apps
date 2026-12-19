@@ -1,9 +1,9 @@
 (function () {
   var APPS = {
-    quran: { title: 'القرآن', src: 'apps/quran/index.html' },
-    study: { title: 'مدرستي', src: 'apps/study/index.html' },
-    business: { title: 'تجارتي', src: 'apps/business/index.html' },
-    ai: { title: 'المستشار', src: 'apps/ai/index.html' }
+    quran: { title: 'نور القرآن', src: 'apps/quran/index.html' },
+    study: { title: 'نجوم المذاكرة', src: 'apps/study/index.html' },
+    business: { title: 'ستوك', src: 'apps/business/index.html' },
+    ai: { title: 'المساعد الذكي', src: 'apps/ai/index.html' }
   };
 
   var home = document.getElementById('home');
@@ -24,15 +24,15 @@
     if (!key) {
       home.hidden = false;
       wrap.hidden = true;
-      titleEl.textContent = 'تطبيقات كريم';
-      document.title = 'تطبيقات كريم';
+      titleEl.textContent = 'تطبيقاتي';
+      document.title = 'تطبيقاتي';
       return;
     }
 
     home.hidden = true;
     wrap.hidden = false;
     titleEl.textContent = APPS[key].title;
-    document.title = APPS[key].title + ' · تطبيقات كريم';
+    document.title = APPS[key].title;
 
     Object.keys(frames).forEach(function (k) {
       frames[k].style.display = (k === key) ? 'block' : 'none';

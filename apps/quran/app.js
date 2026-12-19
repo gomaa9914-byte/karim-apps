@@ -7,6 +7,7 @@
   var RECITERS = window.RECITERS || [];
   var CACHE = 'quran-audio-v1';
   var I = window.I;
+  var CREDIT = '<div class="credit"><button class="credit-btn" data-act="about"><span>Developed by Kareem Gomaa</span></button></div>';
   var PREF = 'quran.pref.v1';
 
   var audio = new Audio();
@@ -36,6 +37,18 @@
     if (!r) return '';
     return r.base + String(surahN).padStart(3, '0') + '.mp3';
   }
+  function contactHTML() {
+    return '<div class="contact">' +
+      '<a href="tel:+201126214046">' + I('phone') + ' +20 112 621 4046</a>' +
+      '<a href="mailto:gomaa9914@gmail.com">' + I('mail') + ' gomaa9914@gmail.com</a>' +
+      '<a href="https://www.youtube.com/@kareemgomaa11" target="_blank" rel="noopener">' + I('youtube') + ' youtube.com/@kareemgomaa11</a>' +
+      /* مكان لينكدإن — يتحط هنا لما يجهز */
+    '</div>';
+  }
+  function aboutHTML() {
+    return '<div class="credit" style="border:0;margin:0;padding:2px 0"><span>Developed by Kareem Gomaa</span></div>' + contactHTML();
+  }
+
   function fmt(sec) {
     if (!isFinite(sec) || sec < 0) sec = 0;
     var m = Math.floor(sec / 60), s = Math.floor(sec % 60);
@@ -87,6 +100,7 @@
         '<button class="play" data-play="' + s.n + '" aria-label="تشغيل ' + esc(s.ar) + '">' + (isCur && !audio.paused ? I('pause') : I('play')) + '</button>' +
         '</div>';
     });
+    html += CREDIT;
     document.getElementById('view').innerHTML = html;
     document.getElementById('subLine').textContent = SURAHS.length + ' سورة · ' + (reciter() ? reciter().name : '');
   }
@@ -214,6 +228,20 @@
       renderList();
     }).catch(function () {});
   }
+
+  var sheetBack = document.getElementById('sheetBack');
+  var sheet = document.getElementById('sheet');
+  function closeAbout() { sheetBack.classList.remove('open'); sheet.innerHTML = ''; }
+  document.addEventListener('click', function (e) {
+    var el = e.target.closest('[data-act]');
+    if (!el) return;
+    if (el.dataset.act === 'about') {
+      sheet.innerHTML = '<h3>عن التطبيق</h3>' + aboutHTML() +
+        '<div class="actions" style="margin-top:14px"><button class="btn ghost" data-act="close-about">تمام</button></div>';
+      sheetBack.classList.add('open');
+    } else if (el.dataset.act === 'close-about') closeAbout();
+  });
+  sheetBack.addEventListener('click', function (e) { if (e.target === sheetBack) closeAbout(); });
 
   document.querySelectorAll('[data-i]').forEach(function (el) { el.innerHTML = I(el.getAttribute('data-i')); });
   updatePlayBtn();

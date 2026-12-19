@@ -6,6 +6,7 @@
 
   var KEY = 'ai.v1';
   var I = window.I;
+  var CREDIT = '<div class="credit"><button class="credit-btn" data-act="about"><span>Developed by Kareem Gomaa</span></button></div>';
 
   var SPECIALISTS = [
     { id: 'doctor', name: 'طبيب عام', ico: 'stethoscope', desc: 'أعراض، نصائح صحية، متى تروح لدكتور',
@@ -29,6 +30,17 @@
     { id: 'career', name: 'شغل وسيرة', ico: 'target', desc: 'CV، مقابلات، مسار مهني',
       sys: 'أنت مستشار توظيف. بتساعد في السيرة الذاتية والمقابلات والمسار المهني، بإجابات محددة وقابلة للتنفيذ.' }
   ];
+
+  function contactHTML() {
+    return '<div class="contact">' +
+      '<a href="tel:+201126214046">' + I('phone') + ' +20 112 621 4046</a>' +
+      '<a href="mailto:gomaa9914@gmail.com">' + I('mail') + ' gomaa9914@gmail.com</a>' +
+      /* مكان لينكدإن — يتحط هنا لما يجهز */
+    '</div>';
+  }
+  function aboutHTML() {
+    return '<div class="credit" style="border:0;margin:0;padding:2px 0"><span>Developed by Kareem Gomaa</span></div>' + contactHTML();
+  }
 
   var state = load();
   var openSpec = null;
@@ -61,7 +73,7 @@
     openSpec = null;
     chatbar.hidden = true;
     backBtn.hidden = true;
-    hTitle.textContent = 'المستشار';
+    hTitle.textContent = 'المساعد الذكي';
     hSub.textContent = 'متخصص لكل مجال';
 
     var html = '';
@@ -82,6 +94,7 @@
     });
     html += '</div>';
     html += '<div class="note mini muted" style="padding:14px 2px">الردود معلومات عامة مش بديل عن طبيب أو محامي أو محاسب في حالتك الفعلية.</div>';
+    html += CREDIT;
     view.innerHTML = html;
   }
 
@@ -267,7 +280,9 @@
       '<div class="actions"><button class="btn ghost" data-act="close">إلغاء</button><button class="btn primary" data-act="save-settings">حفظ</button></div>' +
       '<button class="btn sm ghost block" style="margin-top:10px" data-act="test">اختبار الاتصال</button>' +
       '<div class="mini" id="testOut" style="margin-top:8px;min-height:16px"></div>' +
-      '<button class="btn sm danger block" style="margin-top:10px" data-act="clear-key">مسح المفتاح من الموبايل</button>';
+      '<button class="btn sm danger block" style="margin-top:10px" data-act="clear-key">مسح المفتاح من الموبايل</button>' +
+      '<div class="credit" style="margin-top:14px;border:0;padding:2px 0"><span>Developed by Kareem Gomaa</span></div>' +
+      contactHTML();
   }
 
   var sheetBack = document.getElementById('sheetBack');
@@ -353,6 +368,7 @@
     if (sp) { renderChat(sp.dataset.spec); return; }
     var el = e.target.closest('[data-act]');
     if (el && el.dataset.act === 'settings') openSheet(settingsSheet());
+    if (el && el.dataset.act === 'about') openSheet('<h3>عن التطبيق</h3>' + aboutHTML() + '<div class="actions" style="margin-top:14px"><button class="btn ghost" data-act="close">تمام</button></div>');
   });
 
   document.getElementById('settingsBtn').addEventListener('click', function () { openSheet(settingsSheet()); });

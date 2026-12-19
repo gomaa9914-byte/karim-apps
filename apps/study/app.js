@@ -5,6 +5,7 @@
 
   var KEY = 'study.v1';
   var I = window.I;
+  var CREDIT = '<div class="credit"><button class="credit-btn" data-act="about"><span>Developed by Kareem Gomaa</span></button></div>';
 
   var ICO_CHOICES = [
     ['book', 'كتاب'], ['pen', 'قلم'], ['letters', 'حروف'], ['calc', 'حساب'],
@@ -65,6 +66,17 @@
   var state = load();
   var view = 'tasks';
   var unlocked = false;
+
+  function contactHTML() {
+    return '<div class="contact">' +
+      '<a href="tel:+201126214046">' + I('phone') + ' +20 112 621 4046</a>' +
+      '<a href="mailto:gomaa9914@gmail.com">' + I('mail') + ' gomaa9914@gmail.com</a>' +
+      /* مكان لينكدإن — يتحط هنا لما يجهز */
+    '</div>';
+  }
+  function aboutHTML() {
+    return '<div class="credit" style="border:0;margin:0;padding:2px 0"><span>Developed by Kareem Gomaa</span></div>' + contactHTML();
+  }
 
   function uid(p) { return p + Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-3); }
 
@@ -161,11 +173,10 @@
 
   function render() {
     document.getElementById('pointsBadge').innerHTML = I('star') + ' ' + num(state.points);
-    document.getElementById('hello').textContent = 'مدرستي · ' + state.child;
     var d = new Date();
     var days = ['الأحد', 'الاتنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
     var months = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
-    document.getElementById('dateLine').textContent = days[d.getDay()] + ' ' + d.getDate() + ' ' + months[d.getMonth()];
+    document.getElementById('dateLine').textContent = state.child + ' · ' + days[d.getDay()] + ' ' + d.getDate() + ' ' + months[d.getMonth()];
 
     document.querySelectorAll('#seg button').forEach(function (b) {
       b.classList.toggle('on', b.dataset.view === view);
@@ -225,6 +236,7 @@
       });
       html += '</div>';
     });
+    html += CREDIT;
     return html;
   }
 
@@ -258,6 +270,7 @@
         '</div>';
     });
     html += '</div>';
+    html += CREDIT;
     return html;
   }
 
@@ -342,6 +355,7 @@
       '<div class="divider"></div>' +
       '<button class="btn sm danger" data-act="reset">مسح كل البيانات والرجوع للافتراضي</button>' +
       '<div class="mini" style="margin-top:8px">البيانات كلها على الموبايل بس. مسح بيانات المتصفح بيمسحها.</div></div>';
+    html += CREDIT;
     return html;
   }
 
@@ -488,6 +502,22 @@
     document.body.appendChild(t);
     setTimeout(function () { t.remove(); }, 1800);
   }
+
+  var sheetBack = document.getElementById('sheetBack');
+  var sheet = document.getElementById('sheet');
+  function closeAbout() { sheetBack.classList.remove('open'); sheet.innerHTML = ''; }
+  function openAbout() {
+    sheet.innerHTML = '<h3>عن التطبيق</h3>' + aboutHTML() +
+      '<div class="actions" style="margin-top:14px"><button class="btn ghost" data-act="close-about">تمام</button></div>';
+    sheetBack.classList.add('open');
+  }
+  document.addEventListener('click', function (e) {
+    var el = e.target.closest('[data-act]');
+    if (!el) return;
+    if (el.dataset.act === 'about') openAbout();
+    else if (el.dataset.act === 'close-about') closeAbout();
+  });
+  sheetBack.addEventListener('click', function (e) { if (e.target === sheetBack) closeAbout(); });
 
   document.querySelectorAll('[data-i]').forEach(function (el) { el.innerHTML = I(el.getAttribute('data-i')); });
   render();

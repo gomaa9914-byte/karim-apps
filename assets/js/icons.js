@@ -45,6 +45,9 @@
     apple: '<path d="M12 8.4c2.2-2.4 6.4-1.6 6.4 3.4 0 4.2-3 8.2-4.8 8.2-.9 0-1.5-.5-2.4-.5s-1.5.5-2.4.5c-1.8 0-4.8-4-4.8-8.2 0-5 4.2-5.8 6.4-3.4z"/><path d="M12 8.4c0-2 .8-3.4 2.6-4.4"/>',
     laptop: '<rect x="4" y="5.5" width="16" height="10" rx="1.8"/><path d="M2.5 19.2h19"/>',
     target: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1" fill="currentColor" stroke="none"/>',
+    phone: '<path d="M6.6 3.5h2.8l1.5 3.9-2 1.4a11.2 11.2 0 0 0 6.3 6.3l1.4-2 3.9 1.5v2.8a2 2 0 0 1-2.2 2A16.6 16.6 0 0 1 4.6 5.7a2 2 0 0 1 2-2.2z"/>',
+    youtube: '<rect x="2.5" y="6" width="19" height="12" rx="3.5"/><path d="M10.6 9.7v4.6l4-2.3z" fill="currentColor" stroke="none"/>',
+    mail: '<rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="m4.2 7.2 7.8 5.8 7.8-5.8"/>',
     dot: '<circle cx="12" cy="12" r="3" fill="currentColor" stroke="none"/>'
   };
   window.I = function (name, extra) {

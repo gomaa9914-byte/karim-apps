@@ -5,10 +5,22 @@
 
   var KEY = 'biz.v1';
   var I = window.I;
+  var CREDIT = '<div class="credit"><button class="credit-btn" data-act="about"><span>Developed by Kareem Gomaa</span></button></div>';
   var DEFAULTS = { items: [], sales: [], moves: [], returns: [], version: 1 };
 
   var state = load();
   var view = 'home';
+
+  function contactHTML() {
+    return '<div class="contact">' +
+      '<a href="tel:+201126214046">' + I('phone') + ' +20 112 621 4046</a>' +
+      '<a href="mailto:gomaa9914@gmail.com">' + I('mail') + ' gomaa9914@gmail.com</a>' +
+      /* مكان لينكدإن — يتحط هنا لما يجهز */
+    '</div>';
+  }
+  function aboutHTML() {
+    return '<div class="credit" style="border:0;margin:0;padding:2px 0"><span>Developed by Kareem Gomaa</span></div>' + contactHTML();
+  }
 
   function uid(p) { return p + Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-3); }
   function load() {
@@ -106,6 +118,7 @@
       html += '<div class="card"><b>ابدأ من هنا</b><div class="mini muted" style="margin:6px 0 10px">ضيف أصنافك الأول: الاسم، الوحدة، سعر الشراء، سعر البيع، والكمية.</div>' +
         '<button class="btn primary block" data-act="go" data-view="items">إضافة الأصناف</button></div>';
     }
+    html += CREDIT;
     return html;
   }
 
@@ -134,6 +147,7 @@
         '<span>' + money(s.total) + '</span><span class="mini">' + dt.getHours() + ':' + String(dt.getMinutes()).padStart(2, '0') + '</span></div>';
     });
     html += '</div>';
+    html += CREDIT;
     return html;
   }
 
@@ -152,13 +166,14 @@
         '<span>' + money(m.cost) + '</span><span class="mini">' + dt.getDate() + '/' + (dt.getMonth() + 1) + '</span></div>';
     });
     html += '</div>';
+    html += CREDIT;
     return html;
   }
 
   function viewItems() {
     var html = '<div class="row between" style="margin-bottom:10px"><b>الأصناف (' + state.items.length + ')</b>' +
       '<button class="btn sm primary" data-act="new-item">+ صنف جديد</button></div>';
-    if (!state.items.length) return html + '<div class="empty">مفيش أصناف. اضغط "صنف جديد" وابدأ.</div>';
+    if (!state.items.length) return html + '<div class="empty">مفيش أصناف. اضغط "صنف جديد" وابدأ.</div>' + CREDIT;
     state.items.forEach(function (i) {
       var low = Number(i.qty) <= Number(i.low || 0);
       html += '<div class="item">' +
@@ -166,6 +181,7 @@
         '<div class="nm"><b>' + esc(i.name) + '</b><span>شراء ' + n(i.cost) + ' · بيع ' + n(i.price) + ' · حد التنبيه ' + n(i.low) + '</span></div>' +
         '<button class="btn sm ghost" data-act="edit-item" data-id="' + i.id + '">تعديل</button></div>';
     });
+    html += CREDIT;
     return html;
   }
 
@@ -203,6 +219,7 @@
       '<video id="scanVideo" style="width:100%;border-radius:14px;margin-top:10px;display:none" playsinline muted></video>' +
       '<div class="mini muted" id="scanNote" style="margin-top:8px"></div>' +
       '</div>';
+    html += CREDIT;
     return html;
   }
 
@@ -427,6 +444,7 @@
     var el = e.target.closest('[data-act]');
     if (!el) return;
     var act = el.dataset.act;
+    if (act === 'about') { openSheet('<h3>عن التطبيق</h3>' + aboutHTML() + '<div class="actions" style="margin-top:14px"><button class="btn ghost" data-act="close-sheet">تمام</button></div>'); return; }
     if (act === 'go') { view = el.dataset.view; render(); return; }
     if (act === 'do-sell') { doSell(); return; }
     if (act === 'do-stockin') { doStockIn(); return; }

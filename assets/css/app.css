@@ -32,7 +32,9 @@ body{
   padding:10px 14px;border-bottom:1px solid var(--line);
   background:rgba(7,31,28,.55);
 }
-.hdr h1{font-size:16px;margin:0;font-weight:800}
+.hdr > div:first-child{min-width:0}
+.hdr h1{font-size:15.5px;margin:0;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.hdr h1 .by{font-size:11.5px;font-weight:600;color:var(--muted);white-space:nowrap}
 .hdr .sub{font-size:12px;color:var(--muted);font-weight:400}
 
 .seg{display:flex;gap:6px;padding:10px 12px;flex:0 0 auto}
@@ -110,3 +112,24 @@ input[type=number]::-webkit-outer-spin-button,input[type=number]::-webkit-inner-
 .sheet h3{margin:0 0 12px;font-size:16px}
 .sheet .actions{display:flex;gap:8px;margin-top:6px}
 .sheet .actions .btn{flex:1}
+
+/* سطر الحقوق */
+.credit{
+  margin:16px 0 4px;padding:12px 10px;text-align:center;
+  border-top:1px solid var(--line);color:var(--muted);
+}
+.credit b{display:block;font-size:12.5px;font-weight:700;color:#cfe8e1;letter-spacing:.1px}
+.credit span{display:block;margin-top:3px;font-size:10.5px;color:rgba(159,196,187,.8);direction:ltr;unicode-bidi:isolate}
+
+/* كارت التواصل في شاشة "عن التطبيق" */
+.credit-btn{background:none;border:0;padding:4px 6px;width:100%;color:inherit;cursor:pointer}
+.credit-btn span{display:block;font-size:11px;letter-spacing:.2px;color:rgba(159,196,187,.85);direction:ltr;unicode-bidi:isolate}
+.contact{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+.contact a{
+  display:flex;align-items:center;justify-content:center;gap:8px;
+  padding:11px 10px;border-radius:12px;border:1px solid var(--line);
+  background:rgba(255,255,255,.04);color:#cfe8e1;text-decoration:none;
+  font-size:12.5px;direction:ltr;unicode-bidi:isolate;
+}
+.contact a .ico{width:16px;height:16px;color:var(--muted)}
+.contact .slot{font-size:11px;color:rgba(159,196,187,.6);text-align:center;padding:2px}
