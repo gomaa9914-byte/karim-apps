@@ -132,6 +132,25 @@
   }
   function num(n) { return Number(n || 0).toLocaleString('en-US'); }
 
+  /* جمع عربي صح: واحد، اتنين، 3-10 جمع قلة، 11+ مفرد */
+  function plural(n, f) {
+    n = Math.abs(Math.round(Number(n) || 0));
+    if (n === 0) return f[2];
+    var m = n % 100;
+    if (m === 1) return f[0];
+    if (m === 2) return f[1];
+    if (m >= 3 && m <= 10) return f[2];
+    return f[3];
+  }
+  var F_TASK = ['مهمة واحدة', 'مهمتين', 'مهام', 'مهمة'];
+  var F_MIN = ['دقيقة واحدة', 'دقيقتين', 'دقائق', 'دقيقة'];
+  var F_PT = ['نقطة واحدة', 'نقطتين', 'نقاط', 'نقطة'];
+  var F_DAY = ['يوم واحد', 'يومين', 'أيام', 'يوم'];
+  function nTasks(n) { n = Math.round(Number(n) || 0); if (n === 1 || n === 2) return plural(n, F_TASK); return num(n) + ' ' + plural(n, F_TASK); }
+  function nMin(n) { n = Math.round(Number(n) || 0); if (n === 1 || n === 2) return plural(n, F_MIN); return num(n) + ' ' + plural(n, F_MIN); }
+  function nPts(n) { n = Math.round(Number(n) || 0); if (n === 1 || n === 2) return plural(n, F_PT); return num(n) + ' ' + plural(n, F_PT); }
+  function nDays(n) { n = Math.round(Number(n) || 0); if (n === 1 || n === 2) return plural(n, F_DAY); return num(n) + ' ' + plural(n, F_DAY); }
+
   function doneToday() {
     var k = todayKey();
     if (!state.done[k]) state.done[k] = {};
@@ -193,6 +212,8 @@
     else if (view === 'timer') v.innerHTML = viewTimer();
     else if (view === 'rewards') v.innerHTML = viewRewards();
     else v.innerHTML = unlocked ? viewParent() : viewLock();
+    var rf = document.getElementById('restoreFile');
+    if (rf) rf.addEventListener('change', function () { restoreFromFile(this.files && this.files[0]); });
     syncTick();
   }
 
@@ -221,8 +242,8 @@
     var html = '';
     html += '<div class="hero">';
     html += '<div class="pts">' + num(state.points) + ' <small>نقطة</small></div>';
-    html += '<div class="streak">' + I('flame') + ' ' + num(state.streak.count || 0) + ' يوم ورا بعض · خلصت ' + done + ' من ' + total + ' مهمة النهاردة</div>';
-    html += '<div class="streak">' + I('clock') + ' مذاكرة النهاردة ' + num(minsToday()) + ' دقيقة</div>';
+    html += '<div class="streak">' + I('flame') + ' ' + nDays(state.streak.count || 0) + ' ورا بعض · خلصت ' + done + ' من ' + nTasks(total) + ' النهاردة</div>';
+    html += '<div class="streak">' + I('clock') + ' مذاكرة النهاردة ' + nMin(minsToday()) + '</div>';
     html += '<div class="bar"><i style="width:' + pct + '%"></i></div>';
     html += '<div class="streak">' + txt + '</div>';
     html += '</div>';
@@ -358,6 +379,13 @@
     });
     html += '</div>';
 
+    html += '<div class="card"><h2>نسخة احتياطية</h2>' +
+      '<div class="mini" style="margin-bottom:10px">نزّل ملف فيه كل حاجة: النقاط والمهام والمكافآت وجلسات المذاكرة. لو بيانات المتصفح اتسمحت أو الموبايل اتغير، ارجع الملف ده وهترجع كل حاجة زي ما هي. الرقم السري مش بيتحفظ في الملف.</div>' +
+      '<div class="row" style="gap:8px"><button class="btn sm primary grow" data-act="backup">تنزيل نسخة</button>' +
+      '<button class="btn sm ghost grow" data-act="restore">استرجاع من ملف</button></div>' +
+      '<input type="file" id="restoreFile" accept="application/json,.json" hidden>' +
+      '<div class="mini" id="backupNote" style="margin-top:8px;min-height:14px"></div></div>';
+
     html += '<div class="card"><h2>الإعدادات</h2>' +
       '<label class="field"><span>الرقم السري الجديد للوالدين</span><input id="newPin" inputmode="numeric" placeholder="4 أرقام" maxlength="8"></label>' +
       '<button class="btn sm" data-act="save-pin">حفظ الرقم السري</button>' +
@@ -470,7 +498,7 @@
     save();
     keepAwake(true);
     render();
-    toast('المؤقت بدأ · ' + minutes + ' دقيقة');
+    toast('المؤقت بدأ · ' + nMin(minutes));
   }
   function pauseTimer() {
     var r = state.run;
@@ -503,12 +531,12 @@
       points: pts, at: r.startAt, doneAt: Date.now()
     });
     state.sessions = state.sessions.slice(0, 400);
-    if (pts > 0) addPoints(pts, 'مذاكرة: ' + subjectName(r.subjectId) + ' ' + mins + ' دقيقة');
+    if (pts > 0) addPoints(pts, 'مذاكرة: ' + subjectName(r.subjectId) + ' ' + nMin(mins));
     state.run = null;
     save(); keepAwake(false);
     beep(); buzz();
     render();
-    toast((auto ? 'المؤقت خلص' : 'خلصت') + ' · +' + num(pts) + ' نقطة');
+    toast((auto ? 'المؤقت خلص' : 'خلصت') + ' · +' + nPts(pts));
   }
   function checkRun() {
     var r = state.run;
@@ -545,7 +573,7 @@
       'stroke-dasharray="' + RING_C + '" stroke-dashoffset="' + (RING_C * (1 - frac)) + '"/>' +
       '</svg>' +
       '<div class="ring-txt"><div id="tClock">' + (r ? mmss(remainingMs()) : mmss(tSel.minutes * 60000)) + '</div>' +
-      '<div class="mini">' + (r ? esc(subjectName(r.subjectId)) : esc(tSel.minutes + ' دقيقة مذاكرة')) + '</div></div>' +
+      '<div class="mini">' + (r ? esc(subjectName(r.subjectId)) : esc(nMin(tSel.minutes) + ' مذاكرة')) + '</div></div>' +
       '</div>';
   }
 
@@ -559,7 +587,7 @@
         I(r.pausedAt ? 'play' : 'pause') + ' ' + (r.pausedAt ? 'كمّل' : 'وقفة') + '</button>' +
         '<button class="btn sm danger" data-act="t-cancel">' + I('close') + ' إلغاء</button></div>' +
         '<div class="mini" style="margin-top:10px">' + (r.pausedAt ? 'المؤقت واقف مؤقتًا' : 'المؤقت شغّال') +
-        ' · هتاخد ' + num(r.points) + ' نقطة لما يخلص</div>';
+        ' · هتاخد ' + nPts(r.points) + ' لما يخلص</div>';
     } else {
       html += '<div class="chips">' +
         '<button class="chip' + (tSel.subjectId === '' ? ' on' : '') + '" data-act="t-subj" data-subject="">مذاكرة عامة</button>';
@@ -568,29 +596,29 @@
       });
       html += '</div><div class="chips dur">';
       [10, 15, 25, 45].forEach(function (m) {
-        html += '<button class="chip' + (tSel.minutes === m ? ' on' : '') + '" data-act="t-min" data-min="' + m + '">' + num(m) + ' دقيقة</button>';
+        html += '<button class="chip' + (tSel.minutes === m ? ' on' : '') + '" data-act="t-min" data-min="' + m + '">' + nMin(m) + '</button>';
       });
       html += '</div>' +
         '<div class="row" style="gap:6px;margin-top:10px">' +
         '<input id="tCustom" inputmode="numeric" placeholder="دقايق مخصصة" value="' + esc(tSel.custom) + '" style="flex:1">' +
         '<button class="btn sm" data-act="t-custom">استخدم</button></div>' +
         '<button class="btn gold block" style="margin-top:12px" data-act="t-start">' + I('play') + ' ابدأ المذاكرة</button>' +
-        '<div class="mini" style="margin-top:10px">هتاخد ' + num(timerPoints(tSel.minutes)) + ' نقطة · النسبة ' +
-        num(timerCfg().pts) + ' نقطة لكل ' + num(timerCfg().rate) + ' دقيقة مذاكرة</div>';
+        '<div class="mini" style="margin-top:10px">هتاخد ' + nPts(timerPoints(tSel.minutes)) + ' · النسبة ' +
+        nPts(timerCfg().pts) + ' لكل ' + nMin(timerCfg().rate) + ' مذاكرة</div>';
     }
     html += '</div>';
 
     var k = todayKey(), tMin = 0, tPts = 0;
     state.sessions.forEach(function (s) { if (todayKey(new Date(s.at)) === k) { tMin += s.minutes; tPts += s.points; } });
     html += '<div class="card"><h2>مذاكرة النهاردة</h2>' +
-      '<div class="row between"><div><b style="font-size:24px;color:#ffd875">' + num(tMin) + '</b> <span class="mini">دقيقة</span></div>' +
-      '<div class="badge gold">' + I('star') + ' ' + num(tPts) + ' نقطة</div></div>';
+      '<div class="row between"><div><b style="font-size:24px;color:#ffd875">' + num(tMin) + '</b> <span class="mini">' + plural(tMin, F_MIN) + '</span></div>' +
+      '<div class="badge gold">' + I('star') + ' ' + nPts(tPts) + '</div></div>';
     var mine = state.sessions.filter(function (s) { return todayKey(new Date(s.at)) === k; });
     if (!mine.length) html += '<div class="mini" style="margin-top:8px">لسه مفيش جلسات النهاردة. اختار مادة ودوس ابدأ.</div>';
     else mine.slice(0, 6).forEach(function (s) {
       var d = new Date(s.at);
       html += '<div class="sess">' + I('clock') + '<span class="grow">' + esc(subjectName(s.subjectId)) + '</span>' +
-        '<span class="mini">' + num(s.minutes) + ' د</span><span class="badge green">+' + num(s.points) + '</span>' +
+        '<span class="mini">' + nMin(s.minutes) + '</span><span class="badge green">+' + nPts(s.points) + '</span>' +
         '<span class="mini">' + d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0') + '</span></div>';
     });
     html += '<div class="mini" style="margin-top:10px">لو قفلت التطبيق والمؤقت شغّال، الوقت بيكمل من ساعة الموبايل والنقاط بتتحسب أول ما تفتحه تاني. الصوت والاهتزاز عند الخلاص بيشتغلوا والتطبيق مفتوح.</div>';
@@ -654,9 +682,9 @@
     html += '<div class="mini" style="margin-bottom:10px">آخر ٧ أيام · من ' + days[0].d.getDate() + ' ' + MONTHN[days[0].d.getMonth()] +
       ' لحد ' + days[6].d.getDate() + ' ' + MONTHN[days[6].d.getMonth()] + '</div>';
     html += '<div class="row" style="gap:8px;margin-bottom:12px">' +
-      '<div class="kpi"><b>' + num(w.totT) + '</b><span>مهمة خلصت</span></div>' +
-      '<div class="kpi"><b>' + num(w.totM) + '</b><span>دقيقة مذاكرة</span></div>' +
-      '<div class="kpi"><b>' + num(w.active) + '</b><span>يوم نشاط</span></div>' +
+      '<div class="kpi"><b>' + num(w.totT) + '</b><span>مهام اتخلصت</span></div>' +
+      '<div class="kpi"><b>' + num(w.totM) + '</b><span>دقايق مذاكرة</span></div>' +
+      '<div class="kpi"><b>' + num(w.active) + '</b><span>أيام فيها نشاط</span></div>' +
       '</div>';
 
     html += '<div class="wk">';
@@ -669,7 +697,7 @@
     });
     html += '</div>';
     html += '<div class="mini" style="margin-top:8px">طول العمود = عدد المهام اللي خلصت، والعمود المضيء هو النهاردة. ' +
-      (best ? 'أحسن يوم: ' + DAYN[best.d.getDay()] + ' (' + num(best.tasks) + ' مهمة و ' + num(best.mins) + ' دقيقة مذاكرة).'
+      (best ? 'أحسن يوم: ' + DAYN[best.d.getDay()] + ' (' + nTasks(best.tasks) + ' و ' + nMin(best.mins) + ' مذاكرة).'
             : 'لسه مفيش نشاط في الأسبوع ده.') + '</div>';
 
     var rows = Object.keys(w.bySubj).map(function (k) { return w.bySubj[k]; })
@@ -679,8 +707,8 @@
       html += '<div class="divider"></div><div class="mini" style="margin-bottom:4px">لكل مادة</div>';
       rows.forEach(function (r) {
         html += '<div class="subj-row">' + I(r.ico) + '<span class="grow">' + esc(r.name) + '</span>' +
-          '<span class="mini">' + (r.tasks ? num(r.tasks) + ' مهمة' : '') + '</span>' +
-          (r.mins ? '<span class="badge">' + num(r.mins) + ' د</span>' : '') + '</div>';
+          '<span class="mini">' + (r.tasks ? nTasks(r.tasks) : '') + '</span>' +
+          (r.mins ? '<span class="badge">' + nMin(r.mins) + '</span>' : '') + '</div>';
       });
       var weak = Object.keys(w.bySubj).map(function (k) { return w.bySubj[k]; })
         .filter(function (r) { return !r.tasks && !r.mins; });
@@ -703,17 +731,17 @@
     var L = [];
     L.push('تقرير الأسبوع · نجوم المذاكرة');
     L.push(days[0].d.getDate() + '/' + (days[0].d.getMonth() + 1) + ' — ' + days[6].d.getDate() + '/' + (days[6].d.getMonth() + 1));
-    L.push('مهام خلصت: ' + w.totT + ' · دقايق مذاكرة: ' + w.totM + ' · أيام نشاط: ' + w.active + '/7');
-    L.push('نقاط اتكسبت: ' + w.totP + ' · الرصيد الحالي: ' + state.points);
+    L.push('مهام اتخلصت: ' + w.totT + ' · مذاكرة: ' + nMin(w.totM) + ' · نشاط في ' + nDays(w.active) + ' من 7');
+    L.push('نقاط اتكسبت: ' + nPts(w.totP) + ' · الرصيد الحالي: ' + nPts(state.points));
     L.push('');
     days.forEach(function (d) {
-      L.push(DAYN[d.d.getDay()] + ': ' + d.tasks + ' مهمة · ' + d.mins + ' دقيقة');
+      L.push(DAYN[d.d.getDay()] + ': ' + nTasks(d.tasks) + ' · ' + nMin(d.mins));
     });
     var rows = Object.keys(w.bySubj).map(function (k) { return w.bySubj[k]; }).filter(function (r) { return r.tasks || r.mins; });
     if (rows.length) {
       L.push('');
       L.push('لكل مادة:');
-      rows.forEach(function (r) { L.push('- ' + r.name + ': ' + r.tasks + ' مهمة · ' + r.mins + ' دقيقة'); });
+      rows.forEach(function (r) { L.push('- ' + r.name + ': ' + nTasks(r.tasks) + ' · ' + nMin(r.mins)); });
     }
     return L.join('\n');
   }
@@ -878,6 +906,13 @@
       save(); render(); return;
     }
 
+    if (act === 'backup') { downloadBackup(); return; }
+    if (act === 'restore') {
+      var inp = document.getElementById('restoreFile');
+      if (inp) { inp.value = ''; inp.click(); }
+      return;
+    }
+
     if (act === 'save-pin') {
       var np = (document.getElementById('newPin') || {}).value || '';
       if (np.length < 4) { alert('خلي الرقم 4 أرقام على الأقل'); return; }
@@ -898,10 +933,61 @@
     }
   });
 
+  /* ---------- النسخة الاحتياطية ---------- */
+  function downloadBackup() {
+    var data = JSON.stringify({
+      app: 'study', version: 1, exportedAt: new Date().toISOString(),
+      child: state.child, points: state.points, streak: state.streak,
+      done: state.done, subjects: state.subjects, rewards: state.rewards,
+      claims: state.claims, log: state.log, timerCfg: state.timerCfg,
+      sessions: state.sessions, run: state.run
+    }, null, 2);
+    var blob = new Blob([data], { type: 'application/json' });
+    var url = URL.createObjectURL(blob);
+    var d = new Date();
+    var name = 'study-backup-' + d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') + '.json';
+    var a = document.createElement('a');
+    a.href = url; a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+    var note = document.getElementById('backupNote');
+    if (note) note.textContent = 'اتنزل الملف: ' + name;
+  }
+
+  function restoreFromFile(file) {
+    var note = document.getElementById('backupNote');
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function () {
+      try {
+        var data = JSON.parse(String(reader.result));
+        if (!data || data.app !== 'study' || !Array.isArray(data.subjects)) throw new Error('الملف مش نسخة احتياطية من نجوم المذاكرة');
+        if (!confirm('هيتم استبدال كل البيانات الحالية بالنسخة دي (' + nTasks((data.subjects || []).reduce(function (a, x) { return a + (x.tasks || []).length; }, 0)) + ' و ' + nPts(data.points || 0) + '). متأكد؟')) return;
+        state.child = data.child || 'يا بطل';
+        state.points = Number(data.points) || 0;
+        state.streak = data.streak && typeof data.streak === 'object' ? data.streak : { last: null, count: 0 };
+        state.done = data.done && typeof data.done === 'object' ? data.done : {};
+        state.subjects = data.subjects;
+        state.rewards = Array.isArray(data.rewards) ? data.rewards : [];
+        state.claims = Array.isArray(data.claims) ? data.claims : [];
+        state.log = Array.isArray(data.log) ? data.log : [];
+        state.timerCfg = data.timerCfg || { rate: 10, pts: 5, defMinutes: 25 };
+        state.sessions = Array.isArray(data.sessions) ? data.sessions : [];
+        state.run = data.run || null;
+        save(); render();
+        var n2 = document.getElementById('backupNote');
+        if (n2) n2.textContent = 'اترجعت النسخة · ' + nPts(state.points) + ' و ' + nTasks((state.subjects || []).reduce(function (a, x) { return a + (x.tasks || []).length; }, 0));
+      } catch (e) {
+        if (note) note.textContent = 'مش قادر أقرا الملف: ' + (e && e.message ? e.message : '');
+      }
+    };
+    reader.readAsText(file);
+  }
+
   function toast(msg) {
     var t = document.createElement('div');
     t.textContent = msg;
-    t.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#12605a;color:#fff;padding:11px 18px;border-radius:999px;font-size:13px;z-index:99;box-shadow:0 6px 20px rgba(0,0,0,.35)';
+    t.style.cssText = 'position:fixed;left:50%;top:calc(128px + env(safe-area-inset-top));transform:translateX(-50%);background:#12605a;color:#fff;padding:11px 18px;border-radius:999px;font-size:13px;z-index:99;box-shadow:0 6px 20px rgba(0,0,0,.35);max-width:88vw;text-align:center;pointer-events:none';
     document.body.appendChild(t);
     setTimeout(function () { t.remove(); }, 1800);
   }
