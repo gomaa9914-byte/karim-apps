@@ -413,7 +413,7 @@
     list.slice(0, 400).forEach(function (x) {
       var sel = x.r.id === prefs.reciterId && x.idx === prefs.moshafIdx;
       html += '<div class="surah' + (sel ? ' active' : '') + '" data-act="pick-reciter-row" data-id="' + x.r.id + '" data-idx="' + x.idx + '">' +
-        '<div class="no">' + (sel ? '✓' : '') + '</div>' +
+        (sel ? '<div class="no">✓</div>' : '') +
         '<div class="info"><b>' + esc(x.r.name) + '</b><span>' + esc(moshafLabel(x.m)) + '</span></div>' +
         '</div>';
     });
