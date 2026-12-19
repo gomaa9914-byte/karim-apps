@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>القرآن</title>
+<link rel="stylesheet" href="../../assets/css/app.css">
+<style>
+  .hdr select{
+    width:auto;max-width:58vw;padding:8px 10px;font-size:12.5px;border-radius:11px;
+    background:rgba(233,185,73,.12);color:#ffd875;border:1px solid rgba(233,185,73,.35);
+  }
+  .search{padding:8px 12px 4px;flex:0 0 auto}
+  .search input{padding:11px 12px;font-size:14px}
+  .surah{
+    display:flex;align-items:center;gap:12px;padding:11px 12px;margin-bottom:7px;
+    background:var(--surface);border:1px solid var(--line);border-radius:14px;
+  }
+  .surah .no{
+    width:38px;height:38px;flex:0 0 38px;border-radius:11px;display:grid;place-items:center;
+    background:rgba(233,185,73,.14);color:#ffd875;font-weight:800;font-size:13px;
+  }
+  .surah .info{flex:1;min-width:0}
+  .surah .info b{display:block;font-size:16px}
+  .surah .info span{font-size:11.5px;color:var(--muted)}
+  .surah.active{border-color:rgba(233,185,73,.55);background:rgba(233,185,73,.10)}
+  .surah .off{font-size:11px;color:var(--green)}
+  .surah .play{width:40px;height:40px;flex:0 0 40px;border-radius:12px;border:0;background:rgba(255,255,255,.10);color:#fff;font-size:15px}
+  .player{
+    flex:0 0 auto;border-top:1px solid var(--line);background:rgba(6,28,25,.96);
+    padding:10px 12px calc(10px + env(safe-area-inset-bottom));
+  }
+  .player .line{display:flex;align-items:center;gap:10px}
+  .player .title{flex:1;min-width:0;font-size:13.5px;font-weight:700}
+  .player .title small{display:block;font-size:11px;color:var(--muted);font-weight:400}
+  .pbtn{width:44px;height:44px;flex:0 0 44px;border-radius:14px;border:0;font-size:16px;
+    background:rgba(255,255,255,.10);color:#fff}
+  .pbtn.main{background:linear-gradient(160deg,#f0c65e,#cf9a25);color:#241a05;font-size:18px}
+  .seek{height:22px;display:flex;align-items:center;cursor:pointer;margin-top:2px}
+  .seek .track{height:6px;background:rgba(0,0,0,.42);border-radius:999px;flex:1;overflow:hidden;box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
+  .seek .fill{height:100%;width:0;background:linear-gradient(90deg,#f0c65e,#7ed957);border-radius:999px}
+  .times{display:flex;justify-content:space-between;font-size:10.5px;color:var(--muted);margin-top:-2px}
+  .note{padding:10px 14px;font-size:11px;color:var(--muted);line-height:1.6}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="hdr">
+    <div>
+      <h1>القرآن الكريم</h1>
+      <div class="sub" id="subLine">114 سورة</div>
+    </div>
+    <select id="reciterSel" aria-label="القارئ"></select>
+  </header>
+
+  <div class="search"><input id="q" placeholder="دور على سورة بالاسم أو الرقم" autocomplete="off"></div>
+
+  <main class="scroll" id="view" style="padding-top:4px"></main>
+
+  <div class="player">
+    <div class="line">
+      <button class="pbtn" id="prevBtn" aria-label="السورة السابقة">⏮</button>
+      <button class="pbtn main" id="playBtn" aria-label="تشغيل">▶</button>
+      <button class="pbtn" id="nextBtn" aria-label="السورة اللي بعدها">⏭</button>
+      <div class="title" id="nowTitle">اختار سورة<small id="nowSub"></small></div>
+      <button class="pbtn" id="dlBtn" aria-label="تحميل للسورة">⬇</button>
+    </div>
+    <div class="seek" id="seek"><div class="track"><div class="fill" id="seekFill"></div></div></div>
+    <div class="times"><span id="curTime">0:00</span><span id="durTime">0:00</span></div>
+  </div>
+
+  <div class="note">التلاوات من mp3quran.net — بتشتغل من النت أول مرة، وبعد ما تحمّلها بتشتغل بدون نت.</div>
+</div>
+
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

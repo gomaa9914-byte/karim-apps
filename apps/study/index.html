@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>مدرستي</title>
+<link rel="stylesheet" href="../../assets/css/app.css">
+<style>
+  .hero{
+    background:linear-gradient(150deg,rgba(233,185,73,.20),rgba(233,185,73,.04));
+    border:1px solid rgba(233,185,73,.32);border-radius:20px;padding:16px;margin-bottom:12px;
+  }
+  .hero .pts{font-size:40px;font-weight:900;line-height:1;color:#ffd875}
+  .hero .pts small{font-size:14px;font-weight:700;color:var(--muted)}
+  .hero .streak{font-size:13px;color:var(--muted);margin-top:6px}
+  .bar{height:9px;border-radius:999px;background:rgba(0,0,0,.28);overflow:hidden;margin-top:12px}
+  .bar > i{display:block;height:100%;background:linear-gradient(90deg,#f0c65e,#7ed957);border-radius:999px;transition:width .4s}
+  .subject{margin-bottom:12px}
+  .subject-h{display:flex;align-items:center;gap:8px;font-weight:800;font-size:15px;margin:0 4px 8px}
+  .task{
+    display:flex;align-items:center;gap:12px;
+    background:var(--surface);border:1px solid var(--line);border-radius:16px;
+    padding:12px;margin-bottom:8px;
+  }
+  .task .t-name{flex:1;font-size:15.5px;font-weight:700}
+  .task .t-pts{font-size:12px;color:var(--gold);font-weight:800;background:rgba(233,185,73,.14);
+    border-radius:999px;padding:4px 9px}
+  .task.done{background:rgba(126,217,87,.13);border-color:rgba(126,217,87,.35)}
+  .task.done .t-name{color:#c8f7b0}
+  .tick{
+    width:46px;height:46px;flex:0 0 46px;border-radius:14px;border:0;font-size:20px;
+    background:rgba(255,255,255,.10);color:#fff;
+  }
+  .task.done .tick{background:linear-gradient(160deg,#7ed957,#3fa72a);color:#07270a}
+  .reward{
+    display:flex;align-items:center;gap:12px;background:var(--surface);
+    border:1px solid var(--line);border-radius:16px;padding:13px;margin-bottom:9px;
+  }
+  .reward .r-emoji{font-size:26px}
+  .reward .r-name{flex:1;font-weight:700}
+  .reward.locked{opacity:.6}
+  .claim{display:flex;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--line);
+    border-radius:14px;padding:11px;margin-bottom:8px}
+  .mini{font-size:11.5px;color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="hdr">
+    <div>
+      <h1 id="hello">مدرستي</h1>
+      <div class="sub" id="dateLine"></div>
+    </div>
+    <div class="badge gold" id="pointsBadge">⭐ 0</div>
+  </header>
+
+  <nav class="seg" id="seg">
+    <button data-view="tasks" class="on">المهام</button>
+    <button data-view="rewards">المكافآت</button>
+    <button data-view="parent">👩 للوالدين</button>
+  </nav>
+
+  <main class="scroll" id="view"></main>
+</div>
+
+<div class="sheet-back" id="sheetBack">
+  <div class="sheet" id="sheet"></div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>

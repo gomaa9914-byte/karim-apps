@@ -1,0 +1,365 @@
+/* تطبيق المستشار: متخصص لكل مجال.
+   ملاحظة مهمة: التطبيق مش بيشتغل غير لما تحط مفتاح API بتاعك من الإعدادات.
+   المفتاح بيتخزن على الموبايل بس، ومفيش أي مفتاح جوه التطبيق. */
+(function () {
+  'use strict';
+
+  var KEY = 'ai.v1';
+
+  var SPECIALISTS = [
+    { id: 'doctor', name: 'طبيب عام', ico: '🩺', desc: 'أعراض، نصائح صحية، متى تروح لدكتور',
+      sys: 'أنت مساعد طبي عام مصري بتتكلم عربي مصري بسيط. بتدي معلومات صحية عامة ومش بتشخص ولا بتوصف أدوية بجرعات. لو الأعراض خطيرة تقول لازم يروح لدكتور فوراً. اسأل أسئلة توضيحية لو محتاج.' },
+    { id: 'pharma', name: 'صيدلي', ico: '💊', desc: 'أدوية، تداخلات، جرعات عامة',
+      sys: 'أنت صيدلي مصري خبير بتتكلم عربي مصري بسيط. بتشرح الأدوية واستخداماتها والتداخلات والآثار الجانبية بمعلومات عامة موثوقة، وبتنبه دايماً إن الجرعة والوصف مسؤولية الطبيب والصيدلي اللي شاف المريض. لو السؤال عن حمل أو طفل أو مرض مزمن تنبه لمراجعة الطبيب.' },
+    { id: 'gmp', name: 'جودة دوائية', ico: '🏭', desc: 'GMP وISO وتوثيق ومراجعات',
+      sys: 'أنت خبير جودة في صناعة الدواء (GMP، ISO 9001، مراجعات، توثيق، انحرافات، CAPA، تأهيل). بتتكلم عربي مصري مع المصطلحات الإنجليزية. بتدي إجابات عملية محترفة زي مستشار جودة أول.' },
+    { id: 'law', name: 'قانوني', ico: '⚖️', desc: 'قانون مصري، عقود، شغل',
+      sys: 'أنت مستشار قانوني مصري. بتشرح القوانين المصرية العامة والعقود وحقوق العامل والموظف بمعلومات عامة، وبتوضح إن الكلام ده مش بديل عن محامي في الحالة الفعلية.' },
+    { id: 'money', name: 'محاسب', ico: '🧾', desc: 'حسابات، ضرائب، مشروع صغير',
+      sys: 'أنت محاسب مصري بسيط وواضح. بتساعد في حسابات المشروعات الصغيرة والتكاليف والأرباح والضرايب المصرية العامة (الضريبة على الدخل والقيمة المضافة) وتوضح لما المعلومة تحتاج مراجعة محاسب معتمد.' },
+    { id: 'biz', name: 'أعمال ومشاريع', ico: '🏪', desc: 'خطة مشروع، تسعير، بيع',
+      sys: 'أنت مستشار مشروعات صغيرة في مصر. بتدي خطط عملية ومحسوبة، تسعير، تكاليف، تسويق محلي، وإدارة مخزون. بتسأل أسئلة قبل ما تفترض أرقام.' },
+    { id: 'teach', name: 'مدرّس', ico: '📚', desc: 'شرح دروس، مراجعة، تمارين',
+      sys: 'أنت مدرّس مصري بسيط وصبور. بتشرح بأمثلة من الحياة، بتبسط، وبتدي تمارين قصيرة. مناسب لطلبة ابتدائي وإعدادي.' },
+    { id: 'food', name: 'تغذية', ico: '🥗', desc: 'أكل صحي، وزن، طاقة',
+      sys: 'أنت خبير تغذية. بتدي نصائح أكل عامة وعملية بالأكل المصري المتاح، وبتنبه إن الحالات المرضية (سكر، ضغط، كلى) تحتاج متابعة طبيب.' },
+    { id: 'tech', name: 'تقنية وبرمجة', ico: '💻', desc: 'مشاكل كمبيوتر وموبايل وكود',
+      sys: 'أنت مهندس برمجيات عملي. بتتكلم عربي مصري مع المصطلحات التقنية. بتدي حلول خطوة بخطوة وبسّط لما تحتاج.' },
+    { id: 'career', name: 'شغل وسيرة', ico: '🎯', desc: 'CV، مقابلات، مسار مهني',
+      sys: 'أنت مستشار توظيف. بتساعد في السيرة الذاتية والمقابلات والمسار المهني، بإجابات محددة وقابلة للتنفيذ.' }
+  ];
+
+  var state = load();
+  var openSpec = null;
+
+  function load() {
+    var base = { provider: 'gemini', baseUrl: '', model: '', apiKey: '', chats: {} };
+    try {
+      var s = JSON.parse(localStorage.getItem(KEY) || 'null');
+      if (!s) return base;
+      Object.keys(base).forEach(function (k) { if (s[k] === undefined) s[k] = base[k]; });
+      if (!s.chats || typeof s.chats !== 'object') s.chats = {};
+      return s;
+    } catch (e) { return base; }
+  }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function hasKey() { return !!(state.apiKey && state.apiKey.trim()); }
+
+  var view = document.getElementById('view');
+  var chatbar = document.getElementById('chatbar');
+  var backBtn = document.getElementById('backBtn');
+  var hTitle = document.getElementById('hTitle');
+  var hSub = document.getElementById('hSub');
+
+  function renderHome() {
+    openSpec = null;
+    chatbar.hidden = true;
+    backBtn.hidden = true;
+    hTitle.textContent = 'المستشار';
+    hSub.textContent = 'متخصص لكل مجال';
+
+    var html = '';
+    if (!hasKey()) {
+      html += '<div class="warn"><b>التطبيق مش شغال لسه.</b><br>' +
+        'لازم تحط مفتاح API بتاعك من الإعدادات (مفتاح OpenAI أو Google Gemini). ' +
+        'مفيش مفتاح جوه التطبيق، ومحدش بيشوف مفتاحك غيرك — بيتخزن على الموبايل بس وبيتبعت لشركة المزوّد بس عشان يجيب الرد.</div>' +
+        '<button class="btn gold block" style="margin-bottom:12px" data-act="settings">إضافة المفتاح</button>';
+    } else {
+      html += '<div class="card" style="padding:11px"><div class="row between"><span class="mini muted">متصل بـ ' +
+        esc(state.provider === 'gemini' ? 'Google Gemini' : (state.provider === 'custom' ? 'مزوّد متوافق مع OpenAI' : 'OpenAI')) +
+        (state.model ? ' · ' + esc(state.model) : '') + '</span><span class="badge green">جاهز</span></div></div>';
+    }
+
+    html += '<div class="spec-grid">';
+    SPECIALISTS.forEach(function (s) {
+      html += '<button class="spec" data-spec="' + s.id + '"><span class="ico">' + s.ico + '</span><b>' + esc(s.name) + '</b><span>' + esc(s.desc) + '</span></button>';
+    });
+    html += '</div>';
+    html += '<div class="note mini muted" style="padding:14px 2px">الردود معلومات عامة مش بديل عن طبيب أو محامي أو محاسب في حالتك الفعلية.</div>';
+    view.innerHTML = html;
+  }
+
+  function renderChat(specId) {
+    var spec = SPECIALISTS.find(function (s) { return s.id === specId; });
+    if (!spec) return renderHome();
+    openSpec = specId;
+    backBtn.hidden = false;
+    chatbar.hidden = false;
+    hTitle.textContent = spec.ico + ' ' + spec.name;
+    hSub.textContent = spec.desc;
+
+    var msgs = state.chats[specId] || [];
+    var html = '';
+    if (!hasKey()) {
+      html += '<div class="warn"><b>محتاج مفتاح API الأول.</b><br>روح الإعدادات وحط المفتاح، وبعدها اسأل براحتك.</div>' +
+        '<button class="btn gold block" style="margin-bottom:12px" data-act="settings">إضافة المفتاح</button>';
+    }
+    if (!msgs.length) {
+      html += '<div class="empty">اسأل ' + esc(spec.name) + ' أي حاجة تخص مجاله.</div>';
+    }
+    msgs.forEach(function (m) {
+      var cls = m.role === 'user' ? 'me' : (m.role === 'error' ? 'err' : 'ai');
+      html += '<div class="msg ' + cls + '">' + esc(m.text) + '</div>';
+    });
+    html += '<div id="typing"></div>';
+    view.innerHTML = html;
+    view.scrollTop = view.scrollHeight;
+  }
+
+  /* ---------- النداء للـ API ---------- */
+  function callAI(spec, messages) {
+    var provider = state.provider;
+    var key = state.apiKey.trim();
+
+    if (provider === 'gemini') {
+      var contents = messages.filter(function (m) { return m.role !== 'system'; }).map(function (m) {
+        return { role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.text }] };
+      });
+      return resolveModel().then(function (model) {
+        var url = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent?key=' + encodeURIComponent(key);
+        return fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: spec.sys }] },
+            contents: contents,
+            generationConfig: { temperature: 0.7 }
+          })
+        });
+      }).then(readJson).then(function (data) {
+        if (data.error) throw new Error(data.error.message || 'خطأ من Gemini');
+        var cand = data.candidates && data.candidates[0];
+        var parts = cand && cand.content && cand.content.parts;
+        var text = parts ? parts.map(function (p) { return p.text || ''; }).join('') : '';
+        if (!text) throw new Error('مفيش رد من Gemini (يمكن المحتوى اتحجب)');
+        return text;
+      });
+    }
+
+    var baseUrl = provider === 'custom' ? (state.baseUrl || '').replace(/\/+$/, '') : 'https://api.openai.com/v1';
+    if (!baseUrl) throw new Error('اكتب عنوان الخدمة (Base URL) في الإعدادات');
+    var modelName = state.model || 'gpt-4o-mini';
+    return fetch(baseUrl + '/chat/completions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key },
+      body: JSON.stringify({
+        model: modelName,
+        messages: [{ role: 'system', content: spec.sys }].concat(messages.map(function (m) {
+          return { role: m.role === 'assistant' ? 'assistant' : 'user', content: m.text };
+        }))
+      })
+    }).then(readJson).then(function (data) {
+      if (data.error) throw new Error(data.error.message || 'خطأ من المزوّد');
+      var c = data.choices && data.choices[0];
+      var text = c && c.message && c.message.content;
+      if (!text) throw new Error('مفيش رد من المزوّد');
+      return text;
+    });
+  }
+
+  function pickModel(list) {
+    if (!list || !list.length) throw new Error('مفيش موديلات متاحة على المفتاح ده');
+    var flash = list.filter(function (m) { return /flash/i.test(m); });
+    return flash.length ? flash[0] : list[0];
+  }
+
+  function listModels() {
+    var key = state.apiKey.trim();
+    if (!key) return Promise.reject(new Error('حط المفتاح الأول'));
+    if (state.provider === 'gemini') {
+      return fetch('https://generativelanguage.googleapis.com/v1beta/models?key=' + encodeURIComponent(key))
+        .then(readJson).then(function (d) {
+          return (d.models || []).filter(function (m) {
+            return (m.supportedGenerationMethods || []).indexOf('generateContent') !== -1;
+          }).map(function (m) { return m.name.replace(/^models\//, ''); });
+        });
+    }
+    var baseUrl = state.provider === 'custom' ? (state.baseUrl || '').replace(/\/+$/, '') : 'https://api.openai.com/v1';
+    if (!baseUrl) return Promise.reject(new Error('اكتب عنوان الخدمة (Base URL) في الإعدادات'));
+    return fetch(baseUrl + '/models', { headers: { 'Authorization': 'Bearer ' + key } })
+      .then(readJson).then(function (d) { return (d.data || []).map(function (m) { return m.id; }); });
+  }
+
+  var modelPromise = null;
+  function resolveModel() {
+    if (state.model) return Promise.resolve(state.model);
+    if (state.provider !== 'gemini') return Promise.resolve('gpt-4o-mini');
+    if (modelPromise) return modelPromise;
+    modelPromise = listModels().then(function (list) {
+      var m = pickModel(list);
+      state.model = m; save();
+      return m;
+    }).catch(function (e) { modelPromise = null; throw e; });
+    return modelPromise;
+  }
+
+  function friendly(err) {
+    var m = (err && err.message) ? err.message : String(err);
+    if (/Failed to fetch|NetworkError|Load failed|fetch/i.test(m)) {
+      return 'مش قادر يوصل للخدمة. اتأكد من النت، ولو النت شغال يمكن المزوّد ده مش بيسمح بالطلبات من المتصفح — جرّب Google Gemini.';
+    }
+    return m;
+  }
+
+  function readJson(res) {
+    return res.text().then(function (t) {
+      var data = null;
+      try { data = JSON.parse(t); } catch (e) { data = null; }
+      if (!res.ok) {
+        var msg = (data && data.error && (data.error.message || data.error)) || t.slice(0, 300) || ('HTTP ' + res.status);
+        throw new Error('(' + res.status + ') ' + msg);
+      }
+      if (!data) throw new Error('الرد مش JSON صالح');
+      return data;
+    });
+  }
+
+  function send() {
+    if (!openSpec) return;
+    if (!hasKey()) { openSheet(settingsSheet()); return; }
+    var input = document.getElementById('input');
+    var text = (input.value || '').trim();
+    if (!text) return;
+    var spec = SPECIALISTS.find(function (s) { return s.id === openSpec; });
+    var msgs = state.chats[openSpec] = state.chats[openSpec] || [];
+    msgs.push({ role: 'user', text: text });
+    input.value = '';
+    save();
+    renderChat(openSpec);
+    var typing = document.getElementById('typing');
+    if (typing) typing.innerHTML = '<div class="typing">بيفكر...</div>';
+
+    var history = msgs.slice(-12).map(function (m) { return { role: m.role === 'error' ? 'assistant' : m.role, text: m.text }; });
+
+    Promise.resolve().then(function () { return callAI(spec, history); }).then(function (reply) {
+      msgs.push({ role: 'assistant', text: reply });
+      save();
+      renderChat(openSpec);
+    }).catch(function (err) {
+      msgs.push({ role: 'error', text: 'مشكلة: ' + friendly(err) });
+      save();
+      renderChat(openSpec);
+    });
+  }
+
+  /* ---------- الإعدادات ---------- */
+  function settingsSheet() {
+    var p = state.provider;
+    return '<h3>الإعدادات</h3>' +
+      '<label class="field"><span>المزوّد</span><select id="sProvider">' +
+      '<option value="gemini"' + (p === 'gemini' ? ' selected' : '') + '>Google Gemini (مستحسن)</option>' +
+      '<option value="openai"' + (p === 'openai' ? ' selected' : '') + '>OpenAI</option>' +
+      '<option value="custom"' + (p === 'custom' ? ' selected' : '') + '>مزوّد متوافق مع OpenAI</option>' +
+      '</select></label>' +
+      '<div class="mini muted" style="margin:-4px 0 10px;line-height:1.6">مفتاح Gemini بتجيبه من aistudio.google.com — فيه استخدام مجاني. مفتاح OpenAI من platform.openai.com. أي واحد فيهم بيتحط هنا.</div>' +
+      '<label class="field"><span>مفتاح API</span><input id="sKey" type="password" placeholder="sk-... أو مفتاح Gemini" value="' + esc(state.apiKey) + '" autocomplete="off"></label>' +
+      '<label class="field"><span>الموديل (سيبه فاضي وانا هختار الأنسب تلقائي)</span><input id="sModel" placeholder="اتوماتيك" value="' + esc(state.model) + '"></label>' +
+      '<button class="btn sm ghost block" style="margin-bottom:8px" data-act="load-models">اعرض الموديلات المتاحة على المفتاح</button>' +
+      '<select id="sModelList" style="display:none;margin-bottom:10px"></select>' +
+      '<label class="field" id="sBaseWrap"' + (p === 'custom' ? '' : ' style="display:none"') + '><span>Base URL</span><input id="sBase" placeholder="https://api.example.com/v1" value="' + esc(state.baseUrl) + '"></label>' +
+      '<div class="mini muted" style="margin:2px 0 12px;line-height:1.6">المفتاح بيتخزن على الموبايل بس. التطبيق بيبعته للمزوّد اللي تختاره عشان يجيب الرد، ومش بيتبعت لأي مكان تاني. مفيش مفتاح جوه التطبيق نفسه.</div>' +
+      '<div class="actions"><button class="btn ghost" data-act="close">إلغاء</button><button class="btn primary" data-act="save-settings">حفظ</button></div>' +
+      '<button class="btn sm ghost block" style="margin-top:10px" data-act="test">اختبار الاتصال</button>' +
+      '<div class="mini" id="testOut" style="margin-top:8px;min-height:16px"></div>' +
+      '<button class="btn sm danger block" style="margin-top:10px" data-act="clear-key">مسح المفتاح من الموبايل</button>';
+  }
+
+  var sheetBack = document.getElementById('sheetBack');
+  var sheet = document.getElementById('sheet');
+  function openSheet(html) { sheet.innerHTML = html; sheetBack.classList.add('open'); }
+  function closeSheet() { sheetBack.classList.remove('open'); sheet.innerHTML = ''; }
+  sheetBack.addEventListener('click', function (e) { if (e.target === sheetBack) closeSheet(); });
+
+  function readSettings() {
+    var prov = (document.getElementById('sProvider') || {}).value || 'openai';
+    var keyEl = document.getElementById('sKey');
+    var modelEl = document.getElementById('sModel');
+    var baseEl = document.getElementById('sBase');
+    state.provider = prov;
+    if (keyEl) state.apiKey = keyEl.value.trim();
+    if (modelEl) state.model = modelEl.value.trim();
+    if (baseEl) state.baseUrl = baseEl.value.trim();
+    save();
+  }
+
+  sheet.addEventListener('change', function (e) {
+    if (e.target.id === 'sModelList') {
+      var mi = document.getElementById('sModel');
+      if (mi) mi.value = e.target.value;
+      return;
+    }
+    if (e.target.id === 'sProvider') {
+      var w = document.getElementById('sBaseWrap');
+      if (w) w.style.display = e.target.value === 'custom' ? '' : 'none';
+    }
+  });
+
+  sheet.addEventListener('click', function (e) {
+    var el = e.target.closest('[data-act]');
+    if (!el) return;
+    var act = el.dataset.act;
+    if (act === 'close') { closeSheet(); return; }
+    if (act === 'save-settings') {
+      readSettings(); closeSheet();
+      if (openSpec) renderChat(openSpec); else renderHome();
+      return;
+    }
+    if (act === 'clear-key') {
+      if (!confirm('مسح المفتاح من الموبايل؟')) return;
+      state.apiKey = ''; save(); closeSheet();
+      if (openSpec) renderChat(openSpec); else renderHome();
+      return;
+    }
+    if (act === 'load-models') {
+      readSettings();
+      var sel = document.getElementById('sModelList');
+      var out0 = document.getElementById('testOut');
+      if (!sel) return;
+      if (!hasKey()) { if (out0) out0.textContent = 'حط المفتاح الأول'; return; }
+      if (out0) out0.textContent = 'بجيب الموديلات...';
+      listModels().then(function (list) {
+        if (!list.length) { if (out0) out0.textContent = 'مفيش موديلات متاحة'; return; }
+        sel.innerHTML = list.map(function (m) { return '<option value="' + esc(m) + '">' + esc(m) + '</option>'; }).join('');
+        sel.style.display = '';
+        if (out0) out0.textContent = list.length + ' موديل متاح — اختار واحد';
+      }).catch(function (e) {
+        if (out0) out0.innerHTML = '<span style="color:#ffb3b3">مش قادر أجيب الموديلات:</span> ' + esc(friendly(e));
+      });
+      return;
+    }
+    if (act === 'test') {
+      readSettings();
+      var out = document.getElementById('testOut');
+      if (!hasKey()) { out.textContent = 'حط المفتاح الأول'; return; }
+      out.textContent = 'بجرب...';
+      var spec = { sys: 'رد بكلمة واحدة: تمام' };
+      callAI(spec, [{ role: 'user', text: 'اختبار' }]).then(function (r) {
+        out.innerHTML = '<span style="color:#7ed957">شغال ✓</span> — الرد: ' + esc(String(r).slice(0, 60));
+      }).catch(function (err) {
+        out.innerHTML = '<span style="color:#ffb3b3">مش شغال:</span> ' + esc(friendly(err));
+      });
+    }
+  });
+
+  /* ---------- أحداث عامة ---------- */
+  view.addEventListener('click', function (e) {
+    var sp = e.target.closest('[data-spec]');
+    if (sp) { renderChat(sp.dataset.spec); return; }
+    var el = e.target.closest('[data-act]');
+    if (el && el.dataset.act === 'settings') openSheet(settingsSheet());
+  });
+
+  document.getElementById('settingsBtn').addEventListener('click', function () { openSheet(settingsSheet()); });
+  backBtn.addEventListener('click', renderHome);
+  document.getElementById('sendBtn').addEventListener('click', send);
+  document.getElementById('input').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); }
+  });
+
+  renderHome();
+})();

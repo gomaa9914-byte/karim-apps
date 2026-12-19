@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>تجارتي</title>
+<link rel="stylesheet" href="../../assets/css/app.css">
+<style>
+  .seg.flow{display:flex;gap:6px;padding:8px 12px;overflow-x:auto}
+  .seg.flow::-webkit-scrollbar{display:none}
+  .seg.flow button{flex:0 0 auto;padding:10px 14px;border-radius:11px;border:1px solid var(--line);
+    background:var(--surface);color:var(--muted);font-size:13px;font-weight:700;white-space:nowrap}
+  .seg.flow button.on{background:rgba(90,178,255,.18);color:#9fd3ff;border-color:rgba(90,178,255,.45)}
+  .kpis{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
+  .kpi{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:13px}
+  .kpi .lbl{font-size:11.5px;color:var(--muted)}
+  .kpi .val{font-size:21px;font-weight:900;margin-top:3px;line-height:1.2}
+  .kpi .val small{font-size:11px;font-weight:700;color:var(--muted)}
+  .kpi.blue{background:linear-gradient(150deg,rgba(90,178,255,.16),rgba(90,178,255,.03));border-color:rgba(90,178,255,.3)}
+  .kpi.green{background:linear-gradient(150deg,rgba(126,217,87,.14),rgba(126,217,87,.03));border-color:rgba(126,217,87,.28)}
+  .item{display:flex;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--line);
+    border-radius:15px;padding:12px;margin-bottom:8px}
+  .item .nm{flex:1;min-width:0}
+  .item .nm b{display:block;font-size:15px}
+  .item .nm span{font-size:11.5px;color:var(--muted)}
+  .qty{font-weight:900;font-size:15px;min-width:44px;text-align:center}
+  .qty.low{color:#ffb3b3}
+  .lowbox{border:1px solid rgba(255,107,107,.35);background:rgba(255,107,107,.10);border-radius:16px;padding:12px;margin-bottom:10px}
+  .lowrow{display:flex;justify-content:space-between;font-size:13px;padding:4px 0}
+  .chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+  .chip{padding:8px 12px;border-radius:999px;border:1px solid var(--line);background:var(--surface);
+    color:var(--muted);font-size:12.5px}
+  .chip.on{background:rgba(233,185,73,.18);color:var(--gold);border-color:rgba(233,185,73,.45)}
+  .big-total{font-size:32px;font-weight:900;color:#ffd875;line-height:1.1}
+  .list-row{display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-top:1px solid var(--line);font-size:13px}
+  .list-row:first-child{border-top:0}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="hdr">
+    <div>
+      <h1>تجارتي</h1>
+      <div class="sub" id="todayLine"></div>
+    </div>
+    <div class="badge blue" id="stockBadge">0 صنف</div>
+  </header>
+
+  <nav class="seg flow" id="seg">
+    <button data-view="home" class="on">الرئيسية</button>
+    <button data-view="sell">بيع</button>
+    <button data-view="stockin">تزويد</button>
+    <button data-view="items">الأصناف</button>
+    <button data-view="returns">مرتجعات</button>
+    <button data-view="scan">باركود</button>
+  </nav>
+
+  <main class="scroll" id="view"></main>
+</div>
+
+<div class="sheet-back" id="sheetBack"><div class="sheet" id="sheet"></div></div>
+<script src="app.js"></script>
+</body>
+</html>
