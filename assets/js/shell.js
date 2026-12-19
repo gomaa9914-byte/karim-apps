@@ -5,6 +5,7 @@
     business: { title: 'ستوك', src: 'apps/business/index.html' },
     ai: { title: 'المساعد الذكي', src: 'apps/ai/index.html' },
     shop: { title: 'متجري', src: 'apps/shop/index.html' },
+    market: { title: 'شارت', src: 'apps/market/index.html' },
     platform: { title: 'المنظومة', src: 'apps/platform/index.html' }
   };
 

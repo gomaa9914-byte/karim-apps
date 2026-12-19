@@ -86,6 +86,8 @@ button{font-family:inherit}
 .card-platform .card-emoji{color:#4dd4c4}
 .card-shop{border-color:rgba(255,143,107,.30);background:linear-gradient(135deg,rgba(255,143,107,.15),rgba(255,143,107,.03))}
 .card-platform{border-color:rgba(77,212,196,.28);background:linear-gradient(135deg,rgba(77,212,196,.14),rgba(77,212,196,.03))}
+.card-market .card-emoji{color:#ffd166}
+.card-market{border-color:rgba(255,209,102,.30);background:linear-gradient(135deg,rgba(255,209,102,.15),rgba(255,209,102,.03))}
 
 .credit{
   margin:16px 2px 6px;padding:12px 10px;text-align:center;border-top:1px solid var(--line);
