@@ -102,18 +102,23 @@
   function getSeries(symId, tf) {
     var key = symId + '|' + tf;
     if (state.custom[key] && state.custom[key].bars && state.custom[key].bars.length) {
-      return { bars: state.custom[key].bars, src: state.custom[key].src || 'manual', at: state.custom[key].at || state.custom[key].bars[state.custom[key].bars.length - 1].t };
+      var cst = state.custom[key];
+      return {
+        bars: cst.bars, src: cst.src || 'manual',
+        at: cst.at || cst.bars[cst.bars.length - 1].t,
+        barT: cst.barT || cst.bars[cst.bars.length - 1].t
+      };
     }
     if (liveCache[key]) return liveCache[key];
     var d = D.series(symId, tf);
-    return { bars: d.bars, src: 'demo', at: d.asOf };
+    return { bars: d.bars, src: 'demo', at: d.asOf, barT: d.asOf };
   }
   function analyze(symId, tf) {
     var key = symId + '|' + tf + '|' + cacheVersion;
     if (anCache[key]) return anCache[key];
     var s = sym(symId), ser = getSeries(symId, tf);
     var a = E.analyze(ser.bars, { tf: tf, dp: s.dp });
-    a.src = ser.src; a.srcAt = ser.at; a.symbol = s;
+    a.src = ser.src; a.srcAt = ser.at; a.barT = ser.barT || ser.at; a.symbol = s;
     anCache[key] = a;
     return a;
   }
@@ -134,7 +139,8 @@
     var live = ser.src === 'live';
     var txt;
     if (live) {
-      txt = '<b>مباشر من Coinbase Exchange — كريبتو بس.</b> آخر شمعة ' + fmtTs(ser.at) + ' (' + ago(ser.at) + '). مش تغذية لحظية: البيانات بتتأخر دقايق، ومفيش مصدر مجاني لحظي للأسهم.';
+      txt = '<b>مباشر من Coinbase Exchange — كريبتو بس.</b> آخر تحديث ' + fmtTs(ser.at) + ' (' + ago(ser.at) + ')' +
+        ' · آخر شمعة ' + fmtTs(a.barT) + '. مش تغذية لحظية: البيانات بتتأخر دقايق، ومفيش مصدر مجاني لحظي للأسهم.';
     } else if (ser.src === 'csv' || ser.src === 'manual') {
       txt = '<b>البيانات دي اللي انت دخلتها.</b> آخر شمعة ' + fmtTs(ser.at) + ' (' + ago(ser.at) + '). التحليل بيتحسب عليها زي ما هي.';
     } else {
@@ -1224,7 +1230,7 @@
         if (tf === '1w') bars = D.aggregate(bars, 5, 'week');
         if (tf === '1M') bars = D.aggregate(bars, 21, 'month');
         state.custom = state.custom || {};
-        state.custom[s.id + '|' + tf] = { bars: bars, src: 'live', at: bars[bars.length - 1].t };
+        state.custom[s.id + '|' + tf] = { bars: bars, src: 'live', at: Date.now(), barT: bars[bars.length - 1].t };
         save(); clearCache(); render();
       })
       .catch(function (e) {
