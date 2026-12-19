@@ -128,7 +128,9 @@
         return s.ar.indexOf(q.trim()) !== -1 || String(s.n) === q.trim() || (s.en || '').toLowerCase().indexOf(ql) !== -1;
       });
     }
-    var html = '<div class="search"><input id="q" placeholder="دور على سورة بالاسم أو الرقم" autocomplete="off" value="' + esc(q) + '"></div>';
+    var html = '';
+    if (kind === 'read' && !q) html += wirdHTML();
+    html += '<div class="search"><input id="q" placeholder="دور على سورة بالاسم أو الرقم" autocomplete="off" value="' + esc(q) + '"></div>';
     if (kind === 'read' && prefs.lastSurah && !q) {
       var lm = surahMeta(prefs.lastSurah);
       html += '<div class="card" style="padding:11px"><div class="row between"><span class="mini muted">كمّل من ' + esc(lm.ar) + '</span>' +
@@ -165,9 +167,27 @@
     var out = '';
     if (prefs.tafsir) {
       var taf = tafsirOf(n);
+      // التفسير الميسر بيشرح مجموعة آيات مع بعض، والمصدر بيكرر نفس النص لكل آية في المجموعة.
+      // فبنعرض النص مرة واحدة آخر المجموعة ومكتوب معاه مداه.
+      var ends = {}, starts = {};
+      var gStart = 1, gText = taf[0] || '';
+      for (var i = 1; i <= ayahs.length; i++) {
+        var cur = i < ayahs.length ? (taf[i] || '') : null;
+        if (cur !== gText) {
+          ends[i] = gText; starts[i] = gStart;
+          gStart = i + 1; gText = cur || '';
+        }
+      }
       ayahs.forEach(function (t, i) {
-        out += '<div class="ayblock"><div class="aytext">' + esc(t) + '<span class="num">' + arNum(i + 1) + '</span></div>' +
-          (taf[i] ? '<div class="taf">' + esc(taf[i]) + '</div>' : '') + '</div>';
+        var k = i + 1;
+        out += '<div class="ayblock"><div class="aytext">' + esc(t) + '<span class="num">' + arNum(k) + '</span></div>';
+        if (ends[k]) {
+          var from = starts[k];
+          out += '<div class="taf">' +
+            (from !== k ? '<div class="taf-lbl">تفسير الآيات ' + from + ' إلى ' + k + '</div>' : '') +
+            esc(ends[k]) + '</div>';
+        }
+        out += '</div>';
       });
       return out;
     }
@@ -302,6 +322,107 @@
       'اللي بتحفظه بتكتبه، والتطبيق يقولك الغلط فين.</div>';
     html += '</div>' + CREDIT;
     return html;
+  }
+
+  function toast(msg) {
+    var t = document.createElement('div');
+    t.textContent = msg;
+    t.style.cssText = 'position:fixed;left:50%;top:calc(128px + env(safe-area-inset-top));transform:translateX(-50%);background:#12605a;color:#fff;padding:11px 18px;border-radius:999px;font-size:13px;z-index:99;box-shadow:0 6px 20px rgba(0,0,0,.35);max-width:88vw;text-align:center;pointer-events:none';
+    document.body.appendChild(t);
+    setTimeout(function () { t.remove(); }, 1900);
+  }
+
+  /* ================= الورد اليومي ================= */
+  function dayKey(d) {
+    d = d || new Date();
+    return d.getFullYear() + '-' + two(d.getMonth() + 1) + '-' + two(d.getDate());
+  }
+  function wirdState() {
+    if (!prefs.wird || typeof prefs.wird !== 'object') {
+      prefs.wird = { amount: 5, s: 1, a: 1, lastDone: null, streak: 0, time: '20:00' };
+    }
+    var w = prefs.wird;
+    if (!w.amount) w.amount = 5;
+    if (!w.s) w.s = 1;
+    if (!w.a) w.a = 1;
+    if (!w.time) w.time = '20:00';
+    return w;
+  }
+  function wirdRange() {
+    var w = wirdState();
+    var s = w.s, a = w.a, left = w.amount;
+    var from = { s: s, a: a }, to = { s: s, a: a };
+    var guard = 0;
+    while (left > 0 && guard++ < 200) {
+      var n = ayahsOf(s).length || 1;
+      var take = Math.min(left, n - a + 1);
+      to = { s: s, a: a + take - 1 };
+      left -= take;
+      if (left > 0) {
+        s = s + 1; a = 1;
+        if (s > 114) { to = { s: 114, a: ayahsOf(114).length }; break; }
+      }
+    }
+    return { from: from, to: to };
+  }
+  function wirdDoneToday() { return wirdState().lastDone === dayKey(); }
+  function wirdComplete() {
+    var w = wirdState();
+    var r = wirdRange();
+    var ns = r.to.s, na = r.to.a + 1;
+    if (na > (ayahsOf(ns).length || 1)) { ns = ns + 1; na = 1; }
+    if (ns > 114) { ns = 1; na = 1; }
+    var yesterday = new Date(); yesterday.setDate(yesterday.getDate() - 1);
+    var prev = w.lastDone;
+    w.streak = (prev === dayKey(yesterday)) ? (w.streak || 0) + 1 : 1;
+    w.lastDone = dayKey();
+    w.s = ns; w.a = na;
+    savePrefs();
+    render();
+    toast('تم ورد النهاردة · ' + (w.streak) + ' يوم ورا بعض');
+  }
+  function wirdHTML() {
+    var w = wirdState();
+    var r = wirdRange();
+    var done = wirdDoneToday();
+    var fromN = surahMeta(r.from.s).ar + ' · آية ' + r.from.a;
+    var toN = surahMeta(r.to.s).ar + ' · آية ' + r.to.a;
+    var range = r.from.s === r.to.s
+      ? (surahMeta(r.from.s).ar + ' · من آية ' + r.from.a + ' لآية ' + r.to.a)
+      : (fromN + ' ← ' + toN);
+    var now = new Date();
+    var hm = now.getHours() + ':' + two(now.getMinutes());
+    var past = hm >= w.time;
+    var html = '<div class="card wird' + (done ? ' done' : '') + '">' +
+      '<div class="row between" style="margin-bottom:6px">' +
+      '<b>' + I('book') + ' ورد النهاردة</b>' +
+      '<button class="btn sm ghost" data-act="wird-set">تعديل</button></div>' +
+      '<div class="mini">' + esc(range) + ' · ' + nAya(w.amount) + ' كل يوم</div>';
+    if (done) {
+      html += '<div class="row between" style="margin-top:8px"><span class="badge green">' + I('check') + ' خلصت ورد النهاردة</span>' +
+        '<span class="mini">' + w.streak + ' يوم ورا بعض</span></div>';
+    } else {
+      if (past) html += '<div class="mini" style="color:#ffd875;margin-top:6px">' + I('bell') + ' الوقت اللي حددته فات — باقي وردك.</div>';
+      html += '<div class="row" style="gap:8px;margin-top:10px">' +
+        '<button class="btn sm gold grow" data-act="wird-open">افتح الورد</button>' +
+        '<button class="btn sm ghost grow" data-act="wird-done">خلصته</button></div>';
+    }
+    html += '<div class="mini muted" style="margin-top:8px">التنبيه جوه التطبيق بس — مش إشعار بره التطبيق، ومش هيوصلك لو التطبيق مقفول.</div>' +
+      '</div>';
+    return html;
+  }
+  function wirdSheet() {
+    var w = wirdState();
+    return '<h3>إعداد الورد</h3>' +
+      '<label class="field"><span>كام آية كل يوم</span><select id="wAmount">' +
+      [3, 5, 10, 20, 50].map(function (n) { return '<option value="' + n + '"' + (w.amount === n ? ' selected' : '') + '>' + nAya(n) + '</option>'; }).join('') +
+      '</select></label>' +
+      '<label class="field"><span>وقت التنبيه (جوه التطبيق)</span><input id="wTime" type="time" value="' + esc(w.time) + '"></label>' +
+      '<label class="field"><span>يبدأ من سورة</span><select id="wSurah">' +
+      SURAHS.map(function (s) { return '<option value="' + s.n + '"' + (s.n === w.s ? ' selected' : '') + '>' + esc(s.ar) + '</option>'; }).join('') +
+      '</select></label>' +
+      '<div class="mini muted" style="margin-bottom:12px">التنبيه بيظهر جوه التطبيق لما تفتحه بعد الوقت اللي تحدده. مفيش إشعارات بره التطبيق.</div>' +
+      '<div class="actions"><button class="btn ghost" data-act="close-about">إلغاء</button><button class="btn primary" data-act="wird-save">حفظ</button></div>';
   }
 
   /* ================= الصلاة والقبلة ================= */
@@ -602,6 +723,27 @@
       var idx = Number(el.dataset.idx);
       prefs.moshafIdx = idx; savePrefs(); closeSheet(); render(); return;
     }
+    if (act === 'wird-set') { openSheet(wirdSheet()); return; }
+    if (act === 'wird-save') {
+      var w = wirdState();
+      var am = document.getElementById('wAmount');
+      var tm = document.getElementById('wTime');
+      var sm = document.getElementById('wSurah');
+      if (am) w.amount = Number(am.value) || 5;
+      if (tm) w.time = tm.value || '20:00';
+      if (sm) { w.s = Number(sm.value) || 1; w.a = 1; }
+      savePrefs(); closeSheet(); render(); return;
+    }
+    if (act === 'wird-open') {
+      var rr = wirdRange();
+      openSurah = rr.from.s;
+      view = 'read';
+      render();
+      var el2 = document.getElementById('ay-' + rr.from.a);
+      if (el2 && el2.scrollIntoView) el2.scrollIntoView({ block: 'center' });
+      return;
+    }
+    if (act === 'wird-done') { wirdComplete(); return; }
     if (act === 'pick-city') { openSheet(citySheet()); return; }
     if (act === 'set-city') {
       var ci = Number(el.dataset.i);

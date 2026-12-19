@@ -9,6 +9,11 @@
 <style>
   .seg.four{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:10px 12px}
   .seg.four button{padding:11px 3px;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .wird{border-color:rgba(233,185,73,.35);background:linear-gradient(160deg,rgba(233,185,73,.12),rgba(255,255,255,.03))}
+  .wird.done{border-color:rgba(126,217,87,.35);background:linear-gradient(160deg,rgba(126,217,87,.12),rgba(255,255,255,.03))}
+  .wird h2, .wird b{display:flex;align-items:center;gap:6px}
+  .wird .ico{width:17px;height:17px;color:var(--gold)}
+  .wird.done .ico{color:var(--green)}
   /* مواقيت الصلاة */
   .nextp{background:linear-gradient(150deg,rgba(233,185,73,.18),rgba(233,185,73,.04));border:1px solid rgba(233,185,73,.32);
     border-radius:16px;padding:12px;text-align:center;margin-bottom:12px}
@@ -83,6 +88,7 @@
   .ayblock{padding:10px 0;border-bottom:1px solid rgba(255,255,255,.07)}
   .ayblock:last-child{border-bottom:0}
   .ayblock .aytext{font-size:1em;line-height:2.2}
+  .ayblock .taf-lbl{font-size:11px;color:var(--gold);font-weight:700;margin-bottom:4px}
   .ayblock .taf{font-family:"Segoe UI",Tahoma,sans-serif;font-size:12.5px;line-height:1.85;
     color:var(--muted);margin-top:6px;background:rgba(255,255,255,.04);border-radius:10px;padding:9px 11px}
   .nav2{display:flex;gap:8px;margin-top:14px}
