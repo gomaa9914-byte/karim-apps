@@ -3,7 +3,9 @@
     quran: { title: 'نور القرآن', src: 'apps/quran/index.html' },
     study: { title: 'نجوم المذاكرة', src: 'apps/study/index.html' },
     business: { title: 'ستوك', src: 'apps/business/index.html' },
-    ai: { title: 'المساعد الذكي', src: 'apps/ai/index.html' }
+    ai: { title: 'المساعد الذكي', src: 'apps/ai/index.html' },
+    shop: { title: 'متجري', src: 'apps/shop/index.html' },
+    platform: { title: 'المنظومة', src: 'apps/platform/index.html' }
   };
 
   var home = document.getElementById('home');
