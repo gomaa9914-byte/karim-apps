@@ -97,6 +97,18 @@
     return src === 'live' ? 'مباشر' : src === 'csv' ? 'مستورد' : src === 'manual' ? 'إدخال يدوي' : 'تجريبي';
   }
   function srcClass(src) { return src === 'live' ? 'green' : src === 'csv' || src === 'manual' ? 'blue' : 'gold'; }
+  function srcName(src) {
+    return src === 'live' ? 'بيانات مباشرة' : src === 'csv' ? 'بيانات مستوردة' : src === 'manual' ? 'بيانات مدخلة يدوي' : 'بيانات تجريبية';
+  }
+  // القراءة بتتقال على قد البيانات: على غير المباشر مفيش صيغة أمر (ادخل/اخرج)
+  function neutralVerdict(a) {
+    if (a.verdictCode === 'enter-long') return 'السعر في منطقة دخول شرا';
+    if (a.verdictCode === 'enter-short') return 'السعر في منطقة دخول بيع';
+    if (a.verdictCode === 'late') return 'السعر بعيد عن منطقة الدخول';
+    if (a.verdictCode === 'invalidated') return 'مستوى الإلغاء اتكسر — القراءة باطلة';
+    return 'مفيش اتجاه واضح';
+  }
+  function verdictLabel(a) { return a.src === 'live' ? a.verdict : neutralVerdict(a); }
 
   /* ---------- البيانات ---------- */
   function getSeries(symId, tf) {
@@ -135,16 +147,16 @@
   var CREDIT = '<div class="credit"><button class="credit-btn" data-act="about"><span>Developed by Kareem Gomaa</span></button></div>';
 
   function noticeHTML(a) {
-    var s = a.symbol, ser = { src: a.src, at: a.srcAt };
-    var live = ser.src === 'live';
+    var live = a.src === 'live';
     var txt;
     if (live) {
-      txt = '<b>مباشر من Coinbase Exchange — كريبتو بس.</b> آخر تحديث ' + fmtTs(ser.at) + ' (' + ago(ser.at) + ')' +
-        ' · آخر شمعة ' + fmtTs(a.barT) + '. مش تغذية لحظية: البيانات بتتأخر دقايق، ومفيش مصدر مجاني لحظي للأسهم.';
-    } else if (ser.src === 'csv' || ser.src === 'manual') {
-      txt = '<b>البيانات دي اللي انت دخلتها.</b> آخر شمعة ' + fmtTs(ser.at) + ' (' + ago(ser.at) + '). التحليل بيتحسب عليها زي ما هي.';
+      txt = '<b>مباشر من Coinbase Exchange — كريبتو بس.</b> آخر تحديث ' + fmtTs(a.srcAt) + ' (' + ago(a.srcAt) + ')' +
+        ' · آخر شمعة ' + fmtTs(a.barT) + ' (' + ago(a.barT) + '). مش تغذية لحظية: البيانات بتتأخر دقايق، ومفيش مصدر مجاني لحظي للأسهم.';
+    } else if (a.src === 'csv' || a.src === 'manual') {
+      txt = '<b>البيانات دي اللي انت دخلتها.</b> آخر شمعة ' + fmtTs(a.barT) + ' (' + ago(a.barT) + ')' +
+        ' · آخر تحديث للبيانات ' + fmtTs(a.srcAt) + ' (' + ago(a.srcAt) + '). التحليل بيتحسب عليها زي ما هي، ومش إشارة تداول.';
     } else {
-      txt = '<b>دي بيانات تجريبية مولّدة، مش أسعار السوق.</b> آخر شمعة ' + fmtTs(ser.at) + '. عشان تحلل سعر حقيقي: تبويب البيانات — إدخال يدوي أو استيراد CSV، أو شغّل مصدر الكريبتو المباشر.';
+      txt = '<b>دي بيانات تجريبية مولّدة، مش أسعار السوق.</b> آخر شمعة ' + fmtTs(a.barT) + '. التحليل هنا بيوريك إزاي القواعد بتشتغل — مش إشارة تداول. عشان تحلل سعر حقيقي: تبويب البيانات (إدخال يدوي أو CSV) أو مصدر الكريبتو المباشر.';
     }
     return '<div class="notice ' + (live ? 'ok' : '') + '">' + I(live ? 'check' : 'warning') + '<span>' + txt + '</span></div>';
   }
@@ -213,21 +225,26 @@
         '<div><div class="pnow">' + px(s, a.price) + ' <span class="cur">' + s.cur + '</span></div>' +
         '<div class="chg ' + chgCls + '">' + pct(a.changePct) + ' <span class="mini muted">على شمعة ' + tfAr(state.tf) + '</span></div></div>' +
         '<div class="right-col"><span class="badge ' + srcClass(a.src) + '">' + srcLabel(a.src) + '</span>' +
-        '<div class="tiny muted" style="margin-top:5px">' + fmtTs(a.srcAt) + '</div>' +
-        '<div class="tiny muted">' + ago(a.srcAt) + '</div></div>' +
+        '<div class="tiny muted" style="margin-top:5px">آخر شمعة: ' + fmtTs(a.barT) + '</div>' +
+        '<div class="tiny muted">' + ago(a.barT) + '</div>' +
+        (a.src === 'demo' ? '<div class="tiny muted">مولّدة على الجهاز</div>'
+          : '<div class="tiny muted" style="margin-top:3px">آخر تحديث: ' + fmtTs(a.srcAt) + ' · ' + ago(a.srcAt) + '</div>') +
+        '</div>' +
       '</div>' + noticeHTML(a) + '</div>';
 
     // الحكم
     var vc = a.verdictCode;
-    var vcls = vc === 'enter-long' ? 'good' : vc === 'enter-short' ? 'bad' : vc === 'invalidated' ? 'bad' : vc === 'late' ? 'warn' : '';
+    var gated = a.src !== 'live';
+    var vcls = gated ? 'gated' : (vc === 'enter-long' ? 'good' : vc === 'enter-short' ? 'bad' : vc === 'invalidated' ? 'bad' : vc === 'late' ? 'warn' : '');
     html += '<div class="card verdict ' + vcls + '">' +
-      '<div class="row between"><span class="vlabel">' + esc(a.verdict) + '</span>' +
+      '<div class="row between"><span class="vlabel">' + esc(verdictLabel(a)) + '</span>' +
       '<span class="badge ' + (a.bias === 'up' ? 'green' : a.bias === 'down' ? 'red' : '') + '">' +
       (a.bias === 'up' ? 'ميل صاعد' : a.bias === 'down' ? 'ميل هابط' : 'عرضي') + '</span></div>' +
+      (gated ? '<div class="gate">' + I('warning') + '<span>القراءة دي على <b>' + srcName(a.src) + '</b> — مش إشارة تداول، ومفيش هنا "ادخل" أو "اخرج". المستويات والزخم اتحسبوا بنفس القواعد اللي هتشتغل على أسعار حقيقية.</span></div>' : '') +
       '<div class="meter"><i style="width:' + strength + '%"></i></div>' +
       '<div class="row between mini muted"><span>قوة الإشارة ' + arDigits(strength) + '٪</span><span>إجماع الأطر ' + arDigits(agree) + '٪</span></div>' +
       '<div class="tiny muted" style="margin-top:6px">قوة الإشارة مش احتمال ولا نسبة نجاح — دي درجة اتفاق العوامل اللي تحت.</div>' +
-      (a.exitNow ? '<div class="exitwarn">' + I('warning') + ' لو انت داخل في اتجاه ' + (a.dirUp ? 'شرا' : 'بيع') + ': السعر كسر EMA50 والزخم عكسك — دي إشارة خروج.</div>' : '') +
+      (a.exitNow && !gated ? '<div class="exitwarn">' + I('warning') + ' لو انت داخل في اتجاه ' + (a.dirUp ? 'شرا' : 'بيع') + ': السعر كسر EMA50 والزخم عكسك — دي إشارة خروج.</div>' : '') +
       '</div>';
 
     html += scoreCardHTML(a);
@@ -395,7 +412,7 @@
       '</div></div></div>';
     html += '<div class="card" style="margin-top:10px"><h2>ملخص سريع</h2>' +
       '<div class="row between"><span class="mini muted">الميل</span><b>' + (a.bias === 'up' ? 'صاعد' : a.bias === 'down' ? 'هابط' : 'عرضي') + '</b></div>' +
-      '<div class="row between"><span class="mini muted">الحكم</span><b>' + esc(a.verdict) + '</b></div>' +
+      '<div class="row between"><span class="mini muted">القراءة</span><b>' + esc(verdictLabel(a)) + '</b></div>' +
       '<div class="row between"><span class="mini muted">منطقة الدخول</span><b>' + px(s, a.entry.low) + ' – ' + px(s, a.entry.high) + '</b></div>' +
       '<div class="row between"><span class="mini muted">الإلغاء</span><b>' + px(s, a.invalidation) + '</b></div>' +
       '</div>';
@@ -1263,7 +1280,7 @@
     if (existing) { existing.o = o; existing.h = h; existing.l = l; existing.c = c; existing.v = v; }
     else bars.push({ t: t, o: o, h: h, l: l, c: c, v: v });
     bars.sort(function (a, b) { return a.t - b.t; });
-    state.custom[key] = { bars: bars, src: 'manual', at: bars[bars.length - 1].t };
+    state.custom[key] = { bars: bars, src: 'manual', at: Date.now(), barT: bars[bars.length - 1].t };
     save(); clearCache(); render();
     note('mnNote', 'اتضافت. السلسلة دلوقتي ' + arDigits(bars.length) + ' شمعة' + (bars.length < 40 ? ' — التحليل محتاج ٤٠ على الأقل، استورد تاريخ من CSV.' : '.'), bars.length >= 40);
   }
@@ -1286,7 +1303,7 @@
     });
     if (bars.length < 5) { note('csvNote', 'مفيش صفوف صالحة كفاية (' + arDigits(bars.length) + ' سطر). شوف الصيغة.', false); return; }
     bars.sort(function (a, b) { return a.t - b.t; });
-    state.custom[symId + '|' + tf] = { bars: bars, src: 'csv', at: bars[bars.length - 1].t };
+    state.custom[symId + '|' + tf] = { bars: bars, src: 'csv', at: Date.now(), barT: bars[bars.length - 1].t };
     save(); clearCache(); render();
     note('csvNote', 'اتستورد ' + arDigits(bars.length) + ' شمعة لـ' + symId + ' على ' + tfAr(tf) + (bad ? ' · ' + arDigits(bad) + ' سطر اتجاهل' : '') + '.', true);
   }
