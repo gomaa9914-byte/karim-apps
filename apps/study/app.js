@@ -566,7 +566,7 @@
       state.subjects.forEach(function (s) {
         html += '<button class="chip' + (tSel.subjectId === s.id ? ' on' : '') + '" data-act="t-subj" data-subject="' + s.id + '">' + esc(s.name) + '</button>';
       });
-      html += '</div><div class="chips">';
+      html += '</div><div class="chips dur">';
       [10, 15, 25, 45].forEach(function (m) {
         html += '<button class="chip' + (tSel.minutes === m ? ' on' : '') + '" data-act="t-min" data-min="' + m + '">' + num(m) + ' دقيقة</button>';
       });
