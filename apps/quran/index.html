@@ -7,8 +7,25 @@
 <link rel="icon" href="../../assets/icons/icon-192.png">
 <link rel="stylesheet" href="../../assets/css/app.css">
 <style>
-  .seg.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:10px 12px}
-  .seg.three button{padding:11px 4px;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .seg.four{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:10px 12px}
+  .seg.four button{padding:11px 3px;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  /* مواقيت الصلاة */
+  .nextp{background:linear-gradient(150deg,rgba(233,185,73,.18),rgba(233,185,73,.04));border:1px solid rgba(233,185,73,.32);
+    border-radius:16px;padding:12px;text-align:center;margin-bottom:12px}
+  .nextp b{display:block;font-size:20px;color:#ffd875;margin:2px 0}
+  .ptimes{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .ptime{display:flex;align-items:center;justify-content:space-between;gap:8px;background:rgba(255,255,255,.05);
+    border:1px solid var(--line);border-radius:12px;padding:9px 11px;font-size:13px}
+  .ptime b{font-weight:800}
+  .ptime.on{background:rgba(233,185,73,.16);border-color:rgba(233,185,73,.45);color:#ffd875}
+  .compass{position:relative;width:min(220px,58vw);aspect-ratio:1;margin:8px auto 6px;border-radius:50%;
+    border:1px solid var(--line);background:radial-gradient(circle at 50% 50%,rgba(255,255,255,.06),rgba(255,255,255,.02))}
+  .compass .cdot{position:absolute;inset:0;border-radius:50%;display:grid;place-items:center;font-size:11px;color:var(--muted)}
+  .compass .cdot:before{content:'N';position:absolute;top:6px;left:50%;transform:translateX(-50%);color:var(--gold);font-weight:800}
+  .needle{position:absolute;inset:0;transition:transform .18s linear}
+  .needle .arrow{position:absolute;left:50%;top:50%;width:0;height:0;transform:translate(-50%,-100%);
+    border-left:9px solid transparent;border-right:9px solid transparent;border-bottom:74px solid #7ed957;filter:drop-shadow(0 0 6px rgba(126,217,87,.5))}
+  .needle:after{content:'';position:absolute;left:50%;top:50%;width:10px;height:10px;border-radius:50%;background:#ffd875;transform:translate(-50%,-50%)}
   .search{padding:6px 12px 4px;flex:0 0 auto}
   .search input{padding:11px 12px;font-size:14px}
   .surah{
@@ -97,10 +114,11 @@
     <button class="btn sm ghost" id="fontBtn" aria-label="حجم الخط">أ+</button>
   </header>
 
-  <nav class="seg three" id="seg">
+  <nav class="seg four" id="seg">
     <button data-view="read" class="on">قراءة</button>
     <button data-view="listen">استماع</button>
     <button data-view="tasmee">تسميع</button>
+    <button data-view="salat">الصلاة</button>
   </nav>
 
   <main class="scroll" id="view"></main>
@@ -123,6 +141,7 @@
 <script src="data.js"></script>
 <script src="mushaf.js"></script>
 <script src="reciters.js"></script>
+<script src="prayer.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

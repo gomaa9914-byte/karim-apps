@@ -28,7 +28,7 @@
   var pending = {};
 
   function loadPrefs() {
-    var d = { reciterId: RECITERS.length ? RECITERS[0].id : '', moshafIdx: 0, font: 1, lastSurah: 0 };
+    var d = { reciterId: RECITERS.length ? RECITERS[0].id : '', moshafIdx: 0, font: 1, lastSurah: 0, loc: null, method: 'egypt' };
     try {
       var p = JSON.parse(localStorage.getItem(PREF) || 'null');
       if (!p) return d;
@@ -63,7 +63,8 @@
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
     });
   }
-  function arNum(n) { return String(n).replace(/[0-9]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'[d]; }); }
+  /* أرقام لاتينية زي ما كريم طلب — نص المصحف نفسه مش بيتلمس */
+  function arNum(n) { return String(n); }
   function plural(n, f) {
     n = Math.abs(Math.round(Number(n) || 0));
     if (n === 0) return f[2];
@@ -267,7 +268,7 @@
       '<button class="btn ghost" data-act="ts-reset">مسح</button></div>';
 
     if (ts.result) {
-      html += '<div class="score"><div class="pct">' + arNum(ts.result.pct) + '٪</div>' +
+      html += '<div class="score"><div class="pct">' + ts.result.pct + '%</div>' +
         '<div class="bar"><i style="width:' + ts.result.pct + '%"></i></div></div>';
       html += '<div class="mini">' + nWord(ts.result.ok) + ' صح من ' + nWord(ts.result.total) + '.</div>';
       if (ts.result.extra.length) {
@@ -282,6 +283,202 @@
       'التطبيق مبيسمعش صوتك: التعرف على الكلام محتاج سيرفر ونت، فمفيش هنا تصحيح بالسمع — ' +
       'اللي بتحفظه بتكتبه، والتطبيق يقولك الغلط فين.</div>';
     html += '</div>' + CREDIT;
+    return html;
+  }
+
+  /* ================= الصلاة والقبلة ================= */
+  var CITIES = [
+    { n: 'القاهرة', lat: 30.0444, lon: 31.2357 },
+    { n: 'الجيزة', lat: 30.0131, lon: 31.2089 },
+    { n: 'الإسكندرية', lat: 31.2001, lon: 29.9187 },
+    { n: 'المنصورة', lat: 31.0409, lon: 31.3785 },
+    { n: 'طنطا', lat: 30.7885, lon: 31.0019 },
+    { n: 'أسيوط', lat: 27.1809, lon: 31.1837 },
+    { n: 'المنيا', lat: 28.1099, lon: 30.7503 },
+    { n: 'سوهاج', lat: 26.5591, lon: 31.6957 },
+    { n: 'الأقصر', lat: 25.6872, lon: 32.6396 },
+    { n: 'أسوان', lat: 24.0889, lon: 32.8998 },
+    { n: 'بورسعيد', lat: 31.2653, lon: 32.3019 },
+    { n: 'السويس', lat: 29.9668, lon: 32.5498 },
+    { n: 'الإسماعيلية', lat: 30.5965, lon: 32.2715 },
+    { n: 'الغردقة', lat: 27.2579, lon: 33.8116 },
+    { n: 'شرم الشيخ', lat: 27.9158, lon: 34.3299 },
+    { n: 'مكة المكرمة', lat: 21.4225, lon: 39.8262 },
+    { n: 'المدينة المنورة', lat: 24.5247, lon: 39.5692 },
+    { n: 'الرياض', lat: 24.7136, lon: 46.6753 },
+    { n: 'جدة', lat: 21.4858, lon: 39.1925 },
+    { n: 'دبي', lat: 25.2048, lon: 55.2708 },
+    { n: 'الكويت', lat: 29.3759, lon: 47.9774 },
+    { n: 'الدوحة', lat: 25.2854, lon: 51.5310 },
+    { n: 'عمّان', lat: 31.9539, lon: 35.9106 },
+    { n: 'بيروت', lat: 33.8938, lon: 35.5018 },
+    { n: 'بغداد', lat: 33.3152, lon: 44.3661 },
+    { n: 'الخرطوم', lat: 15.5007, lon: 32.5599 },
+    { n: 'لندن', lat: 51.5074, lon: -0.1278 },
+    { n: 'نيويورك', lat: 40.7128, lon: -74.0060 }
+  ];
+  var NAMES = { fajr: 'الفجر', sunrise: 'الشروق', dhuhr: 'الظهر', asr: 'العصر', maghrib: 'المغرب', isha: 'العشاء' };
+  var ORDER = ['fajr', 'sunrise', 'dhuhr', 'asr', 'maghrib', 'isha'];
+  var salatTick = null;
+  var compassData = { heading: null, ok: false };
+
+  function tzOffset() { return -new Date().getTimezoneOffset() / 60; }
+  function two(n) { return (n < 10 ? '0' : '') + n; }
+  function clockStr(h) {
+    if (h === null || h === undefined) return '--:--';
+    var m = Math.round(h * 60);
+    var hh = Math.floor(m / 60) % 24, mm = m % 60;
+    var suffix = hh < 12 ? 'ص' : 'م';
+    var h12 = hh % 12; if (h12 === 0) h12 = 12;
+    return h12 + ':' + two(mm) + ' ' + suffix;
+  }
+  function todayTimes() {
+    var d = new Date();
+    var loc = prefs.loc || CITIES[0];
+    var t = window.Prayer.times({
+      lat: loc.lat, lon: loc.lon, tz: tzOffset(),
+      year: d.getFullYear(), month: d.getMonth() + 1, day: d.getDate(),
+      method: prefs.method || 'egypt'
+    });
+    t.dateLabel = d.getDate() + ' ' + MONTHS_AR[d.getMonth()];
+    t.city = loc.n;
+    return t;
+  }
+  var MONTHS_AR = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+
+  function nextPrayer(t) {
+    var now = new Date();
+    var cur = now.getHours() + now.getMinutes() / 60 + now.getSeconds() / 3600;
+    for (var i = 0; i < ORDER.length; i++) {
+      var k = ORDER[i];
+      if (t[k] !== null && t[k] > cur) return { key: k, at: t[k], inHours: t[k] - cur };
+    }
+    return { key: 'fajr', at: t.fajr, inHours: t.fajr + 24 - cur, tomorrow: true };
+  }
+  var F_HOUR = ['ساعة واحدة', 'ساعتين', 'ساعات', 'ساعة'];
+  var F_MINS = ['دقيقة واحدة', 'دقيقتين', 'دقائق', 'دقيقة'];
+  function nHour(n) { n = Math.round(Number(n) || 0); if (n === 1 || n === 2) return plural(n, F_HOUR); return n + ' ' + plural(n, F_HOUR); }
+  function nMins(n) { n = Math.round(Number(n) || 0); if (n === 1 || n === 2) return plural(n, F_MINS); return n + ' ' + plural(n, F_MINS); }
+  function untilStr(h) {
+    var mins = Math.max(0, Math.round(h * 60));
+    var hh = Math.floor(mins / 60), mm = mins % 60;
+    if (hh <= 0) return 'فاضل ' + nMins(mm);
+    return 'فاضل ' + nHour(hh) + ' و' + nMins(mm);
+  }
+
+  function qiblaDeg() {
+    var loc = prefs.loc || CITIES[0];
+    return window.Prayer.qibla(loc.lat, loc.lon);
+  }
+
+  function viewSalat() {
+    var t = todayTimes();
+    var nx = nextPrayer(t);
+    var loc = prefs.loc || CITIES[0];
+    var html = '<div class="card"><div class="row between" style="margin-bottom:8px">' +
+      '<div><div class="mini muted">المواقيت في</div><b>' + esc(loc.n) + '</b></div>' +
+      '<button class="btn sm ghost" data-act="pick-city">' + I('search') + ' تغيير المدينة</button></div>' +
+      '<div class="row between" style="margin-bottom:10px"><span class="mini muted">' + esc(t.dateLabel) + '</span>' +
+      '<span class="mini muted">' + esc(t.method) + '</span></div>' +
+      '<div class="nextp"><div class="mini">الصلاة الجاية</div><b>' + NAMES[nx.key] + ' ' + clockStr(nx.at) + '</b>' +
+      '<div class="mini" id="nxCount">' + untilStr(nx.inHours) + (nx.tomorrow ? ' (بكرة)' : '') + '</div></div>' +
+      '<div class="ptimes">';
+    ORDER.forEach(function (k) {
+      html += '<div class="ptime' + (k === nx.key ? ' on' : '') + '"><span>' + NAMES[k] + '</span><b>' + clockStr(t[k]) + '</b></div>';
+    });
+    html += '</div>' +
+      '<div class="mini muted" style="margin-top:10px">محسوبة على الموبايل بدون نت — طريقة ' + esc(window.Prayer.METHODS[(prefs.method || 'egypt')].name) + '.</div>' +
+      '</div>';
+
+    var qd = qiblaDeg();
+    html += '<div class="card center"><h2>' + I('target') + ' القبلة</h2>' +
+      '<div class="compass"><div class="needle" id="qNeedle" style="transform:rotate(' + qd + 'deg)">' +
+      '<span class="arrow"></span></div><div class="cdot"></div></div>' +
+      '<div class="mini" id="qInfo">القبلة على ' + Math.round(qd) + '° من الشمال</div>' +
+      '<div class="row" style="gap:8px;justify-content:center;margin-top:10px">' +
+      '<button class="btn sm gold" data-act="compass-on">شغّل البوصلة</button></div>' +
+      '<div class="mini muted" style="margin-top:10px;line-height:1.7">البوصلة بتقرأ حساس الموبايل. لو مشتغلتش أو قراءتها مش ثابتة، استخدم الزاوية المكتوبة فوق مع بوصلة عادية: خلي الشمال قصادك ولف الموبايل لحد الزاوية دي.</div>' +
+      '</div>' + CREDIT;
+    return html;
+  }
+
+  function startSalatTick() {
+    stopSalatTick();
+    salatTick = setInterval(function () {
+      var el = document.getElementById('nxCount');
+      if (!el) { stopSalatTick(); return; }
+      var t = todayTimes();
+      var nx = nextPrayer(t);
+      el.textContent = untilStr(nx.inHours) + (nx.tomorrow ? ' (بكرة)' : '');
+    }, 1000);
+  }
+  function stopSalatTick() { if (salatTick) { clearInterval(salatTick); salatTick = null; } }
+
+  /* البوصلة */
+  var compassHandler = null;
+  function onOrient(e) {
+    var h = null;
+    if (typeof e.webkitCompassHeading === 'number' && !isNaN(e.webkitCompassHeading)) h = e.webkitCompassHeading;
+    else if (e.absolute && typeof e.alpha === 'number') h = 360 - e.alpha;
+    else if (typeof e.alpha === 'number' && e.alpha !== null) h = 360 - e.alpha;
+    if (h === null) return;
+    compassData.heading = h; compassData.ok = true;
+    var qd = qiblaDeg();
+    var needle = document.getElementById('qNeedle');
+    var info = document.getElementById('qInfo');
+    if (needle) needle.style.transform = 'rotate(' + (qd - h) + 'deg)';
+    if (info) {
+      var diff = ((qd - h) % 360 + 540) % 360 - 180;
+      info.textContent = Math.abs(diff) < 6 ? 'أنت في اتجاه القبلة تقريبًا' : 'لف الموبايل ' + (diff > 0 ? 'يمين' : 'شمال') + ' ' + Math.round(Math.abs(diff)) + '°';
+    }
+  }
+  function startCompass() {
+    if (compassHandler) return;
+    compassHandler = onOrient;
+    if (window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === 'function') {
+      DeviceOrientationEvent.requestPermission().then(function (r) {
+        if (r === 'granted') window.addEventListener('deviceorientationabsolute', compassHandler, true) ||
+          window.addEventListener('deviceorientation', compassHandler, true);
+        else alert('الموبايل مش سامح بالوصول للحساسات. استخدم الزاوية المكتوبة.');
+      }).catch(function () { alert('مش قادر أشغل البوصلة. استخدم الزاوية المكتوبة.'); });
+      return;
+    }
+    if (!window.DeviceOrientationEvent) { alert('الموبايل ده مش فيه بوصلة. استخدم الزاوية المكتوبة.'); return; }
+    window.addEventListener('deviceorientationabsolute', compassHandler, true);
+    window.addEventListener('deviceorientation', compassHandler, true);
+    setTimeout(function () {
+      if (!compassData.ok) {
+        var info = document.getElementById('qInfo');
+        if (info) info.textContent = 'مفيش قراءة من حساس الموبايل — استخدم الزاوية ' + Math.round(qiblaDeg()) + '° مع بوصلة عادية.';
+      }
+    }, 1800);
+  }
+  function stopCompass() {
+    if (!compassHandler) return;
+    window.removeEventListener('deviceorientationabsolute', compassHandler, true);
+    window.removeEventListener('deviceorientation', compassHandler, true);
+    compassHandler = null; compassData.ok = false; compassData.heading = null;
+  }
+
+  function doGps() {
+    if (!navigator.geolocation) { alert('الموبايل مش بيدعم تحديد الموقع. اختار المدينة من القائمة.'); return; }
+    navigator.geolocation.getCurrentPosition(function (pos) {
+      prefs.loc = { n: 'موقعي', lat: pos.coords.latitude, lon: pos.coords.longitude };
+      savePrefs(); closeSheet(); render();
+    }, function () {
+      alert('مقدرتش أجيب موقعك. اختار المدينة من القائمة.');
+    }, { timeout: 12000, maximumAge: 600000 });
+  }
+
+  function citySheet() {
+    var html = '<h3>اختار المدينة</h3><input id="cq" placeholder="دور على مدينة" autocomplete="off"><div id="clist" style="max-height:52dvh;overflow:auto;margin-top:8px">';
+    CITIES.forEach(function (c, i) {
+      html += '<div class="surah" data-act="set-city" data-i="' + i + '"><div class="info"><b>' + esc(c.n) + '</b>' +
+        '<span>' + c.lat.toFixed(3) + ' ، ' + c.lon.toFixed(3) + '</span></div></div>';
+    });
+    html += '</div><div class="mini muted" style="margin-top:10px">أو استخدم موقع الموبايل:</div>' +
+      '<button class="btn sm block" style="margin-top:6px" data-act="use-gps">' + I('target') + ' حدد موقعي تلقائي</button>' +
+      '<div class="actions" style="margin-top:12px"><button class="btn ghost" data-act="close-about">إلغاء</button></div>';
     return html;
   }
 
@@ -305,10 +502,15 @@
     } else if (view === 'listen') {
       v.innerHTML = viewListen();
       subLine.textContent = 'استماع · ' + (reciterObj() ? reciterObj().name : '');
-    } else {
+    } else if (view === 'tasmee') {
       v.innerHTML = viewTasmee();
       subLine.textContent = 'تسميع · ' + surahMeta(ts.surah).ar;
+    } else {
+      v.innerHTML = viewSalat();
+      subLine.textContent = 'مواقيت الصلاة · ' + (prefs.loc || CITIES[0]).n;
+      startSalatTick();
     }
+    if (view !== 'salat') { stopSalatTick(); stopCompass(); }
     var qi = document.getElementById('q');
     if (qi) { qi.addEventListener('input', function () { q = this.value; render(); var n = document.getElementById('q'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }); }
     var tsSel = document.getElementById('tsSurah');
@@ -325,6 +527,7 @@
     if (!b) return;
     view = b.dataset.view;
     if (view === 'read') openSurah = null;
+    if (view !== 'salat') { stopSalatTick(); stopCompass(); }
     render();
   });
 
@@ -380,6 +583,14 @@
       var idx = Number(el.dataset.idx);
       prefs.moshafIdx = idx; savePrefs(); closeSheet(); render(); return;
     }
+    if (act === 'pick-city') { openSheet(citySheet()); return; }
+    if (act === 'set-city') {
+      var ci = Number(el.dataset.i);
+      if (CITIES[ci]) { prefs.loc = { n: CITIES[ci].n, lat: CITIES[ci].lat, lon: CITIES[ci].lon }; savePrefs(); closeSheet(); render(); }
+      return;
+    }
+    if (act === 'use-gps') { doGps(); return; }
+    if (act === 'compass-on') { startCompass(); return; }
     if (act === 'about') {
       openSheet('<h3>عن التطبيق</h3>' + aboutHTML() +
         '<div class="actions" style="margin-top:14px"><button class="btn ghost" data-act="close-about">تمام</button></div>');
@@ -429,6 +640,17 @@
   function closeSheet() { sheetBack.classList.remove('open'); sheet.innerHTML = ''; }
   sheetBack.addEventListener('click', function (e) { if (e.target === sheetBack) closeSheet(); });
   sheet.addEventListener('input', function (e) {
+    if (e.target.id === 'cq') {
+      var cv = e.target.value.trim();
+      var box = document.getElementById('clist');
+      if (!box) return;
+      box.innerHTML = CITIES.map(function (c, i) {
+        if (cv && c.n.indexOf(cv) === -1) return '';
+        return '<div class="surah" data-act="set-city" data-i="' + i + '"><div class="info"><b>' + esc(c.n) + '</b>' +
+          '<span>' + c.lat.toFixed(3) + ' ، ' + c.lon.toFixed(3) + '</span></div></div>';
+      }).join('') || '<div class="mini muted">مفيش مدينة بالاسم ده</div>';
+      return;
+    }
     if (e.target.id === 'rq') {
       var val = e.target.value;
       var pos = val.length;
@@ -438,6 +660,13 @@
     }
   });
   sheet.addEventListener('click', function (e) {
+    var city = e.target.closest('[data-act="set-city"]');
+    if (city) {
+      var ci = Number(city.dataset.i);
+      if (CITIES[ci]) { prefs.loc = { n: CITIES[ci].n, lat: CITIES[ci].lat, lon: CITIES[ci].lon }; savePrefs(); closeSheet(); render(); }
+      return;
+    }
+    if (e.target.closest('[data-act="use-gps"]')) { doGps(); return; }
     var row = e.target.closest('[data-act="pick-reciter-row"]');
     if (row) {
       prefs.reciterId = Number(row.dataset.id);
