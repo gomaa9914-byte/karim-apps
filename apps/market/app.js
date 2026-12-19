@@ -485,7 +485,7 @@
       '<div class="searchbox"><span class="sicon">' + I('search') + '</span>' +
       '<input id="symQ" type="search" autocomplete="off" spellcheck="false" placeholder="ابحث: COMI أو البنك التجاري أو كومي" value="' + esc(state.q || '') + '"></div>' +
       '<div id="sres" class="sres">' + searchResultsHTML(state.q || '') + '</div>' +
-      (chips && !(state.q || '').trim() ? '<div class="chips" style="margin-top:9px">' + chips + '</div>' : '') +
+      '<div class="chips" id="recChips" style="margin-top:9px' + ((state.q || '').trim() ? ';display:none' : '') + '">' + chips + '</div>' +
       '<div class="chips">' + D.TFS.map(function (t) {
         return '<button class="chip sm' + (t.k === state.tf ? ' on' : '') + '" data-act="tf" data-tf="' + t.k + '">' + t.ar + '</button>';
       }).join('') + '</div>' +
@@ -1603,6 +1603,8 @@
       state.q = e.target.value;
       var box = document.getElementById('sres');
       if (box) box.innerHTML = searchResultsHTML(state.q);
+      var rc = document.getElementById('recChips');
+      if (rc) rc.style.display = (state.q || '').trim() ? 'none' : '';
       return;
     }
     if (e.target && /^rk(Bal|Pct|Entry|Stop|Target)$/.test(e.target.id)) {
