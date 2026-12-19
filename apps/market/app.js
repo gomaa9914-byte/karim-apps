@@ -7,6 +7,7 @@
   var I = window.I;
   var E = window.MKT_ENGINE;
   var D = window.MKT_DATA;
+  var U = window.MKT_UNIVERSE || [];
   var KEY = 'mkt.v1';
 
   var VIEWS = [
@@ -28,7 +29,8 @@
     ind: { ema20: true, ema50: true, ema200: false, bb: false, vwap: true, sr: true, fib: false, piv: false, profile: false, zones: true },
     sub: 'rsi',
     zoom: 120,
-    journal: [], ledger: [], lastBT: null
+    journal: [], ledger: [], lastBT: null,
+    recent: ['COMI', 'SWDY', 'AAPL', 'BTCUSD', 'XAUUSD'], q: ''
   };
 
   function load() {
@@ -62,7 +64,13 @@
   }
   function sym(id) {
     for (var i = 0; i < D.SYMBOLS.length; i++) if (D.SYMBOLS[i].id === id) return D.SYMBOLS[i];
+    for (var j = 0; j < U.length; j++) if (U[j].id === id) return U[j];
     return D.SYMBOLS[0];
+  }
+  function hasSeries(id) {
+    for (var i = 0; i < D.SYMBOLS.length; i++) if (D.SYMBOLS[i].id === id) return true;
+    for (var k in (state.custom || {})) if (k.split('|')[0] === id) return true;
+    return false;
   }
   function mktName(id) {
     for (var i = 0; i < D.MARKETS.length; i++) if (D.MARKETS[i].id === id) return D.MARKETS[i].ar;
@@ -94,10 +102,12 @@
     return 'قبل ' + arDigits(Math.round(h / 24)) + ' يوم';
   }
   function srcLabel(src) {
+    if (src === 'none') return 'مفيش بيانات';
     return src === 'live' ? 'مباشر' : src === 'csv' ? 'مستورد' : src === 'manual' ? 'إدخال يدوي' : 'تجريبي';
   }
   function srcClass(src) { return src === 'live' ? 'green' : src === 'csv' || src === 'manual' ? 'blue' : 'gold'; }
   function srcName(src) {
+    if (src === 'none') return 'مفيش بيانات';
     return src === 'live' ? 'بيانات مباشرة' : src === 'csv' ? 'بيانات مستوردة' : src === 'manual' ? 'بيانات مدخلة يدوي' : 'بيانات تجريبية';
   }
   // القراءة بتتقال على قد البيانات: على غير المباشر مفيش صيغة أمر (ادخل/اخرج)
@@ -122,6 +132,9 @@
       };
     }
     if (liveCache[key]) return liveCache[key];
+    var known = false;
+    for (var i = 0; i < D.SYMBOLS.length; i++) if (D.SYMBOLS[i].id === symId) known = true;
+    if (!known) return { bars: [], src: 'none', at: null, barT: null };
     var d = D.series(symId, tf);
     return { bars: d.bars, src: 'demo', at: d.asOf, barT: d.asOf };
   }
@@ -212,6 +225,7 @@
     html += symbolBar(s);
 
     if (!a.ok) {
+      if (a.src === 'none') return html + noDataCard(s) + CREDIT;
       return html + '<div class="card"><b>مش قادر أحلل</b><div class="mini muted" style="margin-top:6px">' + esc(a.reason) + '</div></div>' + CREDIT;
     }
     var mtf = mtfRead(state.sym, state.tf);
@@ -365,21 +379,130 @@
     return k;
   }
 
+
+  /* ---------- البحث ---------- */
+  function normAr(s) {
+    return String(s || '').toLowerCase()
+      .replace(/[\u064B-\u065F\u0670]/g, '')
+      .replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/[ىي]/g, 'ي')
+      .replace(/\s+/g, ' ').trim();
+  }
+  function searchPool() {
+    var pool = [], seen = {}, umap = {};
+    U.forEach(function (u) { umap[u.id] = u; });
+    D.SYMBOLS.forEach(function (s) {
+      var u = umap[s.id] || {};
+      pool.push({
+        id: s.id, ar: s.ar || u.ar || null, en: s.en || u.en || null,
+        al: (s.al || []).concat(u.al || []), mkt: s.mkt, cur: s.cur, dp: s.dp, hasData: true
+      });
+      seen[s.id] = 1;
+    });
+    U.forEach(function (s) { if (!seen[s.id]) pool.push(s); });
+    return pool;
+  }
+  function scoreMatch(s, q, ql) {
+    var sc = 0, id = s.id.toLowerCase();
+    if (id === ql) sc = 100;
+    else if (id.indexOf(ql) === 0) sc = 86;
+    else if (id.indexOf(ql) > 0) sc = 58;
+    if (s.ar) {
+      var ar = normAr(s.ar);
+      if (ar === q) sc = Math.max(sc, 96);
+      else if (ar.indexOf(q) === 0) sc = Math.max(sc, 82);
+      else if (ar.indexOf(q) > 0) sc = Math.max(sc, 56);
+    }
+    if (s.en) {
+      var en = s.en.toLowerCase();
+      if (en.indexOf(ql) === 0) sc = Math.max(sc, 72);
+      else if (en.indexOf(ql) > 0) sc = Math.max(sc, 46);
+    }
+    (s.al || []).forEach(function (x) {
+      var al = normAr(x);
+      if (al === q) sc = Math.max(sc, 92);
+      else if (al.indexOf(q) === 0) sc = Math.max(sc, 78);
+      else if (al.indexOf(q) > 0) sc = Math.max(sc, 52);
+    });
+    if (sc && s.mkt === 'egx') sc += 6;   // المصري الأول عند التساوي
+    return sc;
+  }
+  function searchResults(q) {
+    var query = normAr(q);
+    if (!query) return [];
+    var ql = query;
+    var out = [];
+    searchPool().forEach(function (s) {
+      var sc = scoreMatch(s, query, ql);
+      if (sc > 0) out.push({ s: s, sc: sc });
+    });
+    out.sort(function (a, b) { return b.sc - a.sc || (a.s.id > b.s.id ? 1 : -1); });
+    return out.slice(0, 14);
+  }
+  function lastPriceOf(id) {
+    if (!hasSeries(id)) return null;
+    var ser = getSeries(id, state.tf);
+    if (!ser.bars || !ser.bars.length) return null;
+    return { p: ser.bars[ser.bars.length - 1].c, src: ser.src };
+  }
+  function searchResultsHTML(q) {
+    var rows = searchResults(q);
+    if (!q.trim()) return recentsHTML();
+    if (!rows.length) return '<div class="sempty">مفيش رمز بالاسم ده. جرّب الرمز الإنجليزي (مثال: COMI) أو اسم الشركة.</div>';
+    return rows.map(function (r) {
+      var s = r.s, lp = lastPriceOf(s.id);
+      var exch = s.mkt === 'egx' ? 'البورصة المصرية' : mktName(s.mkt);
+      return '<button class="srow" data-act="sr-pick" data-id="' + s.id + '">' +
+        '<span class="srow-id">' + esc(s.id) + '</span>' +
+        '<span class="srow-nm"><b>' + esc(s.ar || s.en || s.id) + '</b>' +
+          '<span class="tiny muted">' + (s.ar && s.en ? esc(s.en) + ' · ' : '') + esc(exch) + '</span></span>' +
+        '<span class="srow-px">' + (lp ? px(s, lp.p) + ' <span class="tiny muted">' + s.cur + '</span>' : '<span class="tiny muted">مفيش بيانات</span>') + '</span>' +
+        '</button>';
+    }).join('');
+  }
+  function recentsHTML() {
+    var rec = (state.recent || []).filter(function (id) { return true; }).slice(0, 8);
+    if (!rec.length) {
+      return '<div class="sempty">اكتب رمز أو اسم شركة — بالعربي أو بالإنجليزي. عندنا ' + arDigits(searchPool().length) + ' رمز، منهم ' + arDigits(U.length) + ' من البورصة المصرية.</div>';
+    }
+    return '<div class="tiny muted" style="margin:8px 2px 4px">آخر اللي فتحته</div>' +
+      '<div class="chips">' + rec.map(function (id) {
+        var s = sym(id);
+        return '<button class="chip' + (id === state.sym ? ' on' : '') + '" data-act="sr-pick" data-id="' + id + '">' + esc(s.id) + '</button>';
+      }).join('') + '</div>';
+  }
+
   /* ---------- شريط الرمز ---------- */
   function symbolBar(s) {
-    var chips = state.watch.map(function (id) {
+    var chips = (state.recent || []).slice(0, 6).map(function (id) {
       var x = sym(id);
       return '<button class="chip' + (id === state.sym ? ' on' : '') + '" data-act="pick" data-id="' + id + '">' + esc(x.id) + '</button>';
     }).join('');
     return '<div class="symbar">' +
-      '<div class="row between"><div><b class="symname">' + esc(s.ar) + '</b>' +
+      '<div class="row between" style="margin-bottom:9px"><div><b class="symname">' + esc(s.ar || s.en || s.id) + '</b>' +
       '<span class="mini muted"> · ' + esc(s.id) + ' · ' + mktName(s.mkt) + '</span></div>' +
-      '<button class="btn sm ghost" data-act="search">' + I('search') + ' كل الأسواق</button></div>' +
-      '<div class="chips" style="margin-top:9px">' + chips + '</div>' +
+      (s.hasData === false ? '<span class="badge">مفيش بيانات</span>' : '<span class="badge ' + srcClass(getSeries(s.id, state.tf).src) + '">' + srcLabel(getSeries(s.id, state.tf).src) + '</span>') +
+      '</div>' +
+      '<div class="searchbox"><span class="sicon">' + I('search') + '</span>' +
+      '<input id="symQ" type="search" autocomplete="off" spellcheck="false" placeholder="ابحث: COMI أو البنك التجاري أو كومي" value="' + esc(state.q || '') + '"></div>' +
+      '<div id="sres" class="sres">' + searchResultsHTML(state.q || '') + '</div>' +
+      (chips && !(state.q || '').trim() ? '<div class="chips" style="margin-top:9px">' + chips + '</div>' : '') +
       '<div class="chips">' + D.TFS.map(function (t) {
         return '<button class="chip sm' + (t.k === state.tf ? ' on' : '') + '" data-act="tf" data-tf="' + t.k + '">' + t.ar + '</button>';
       }).join('') + '</div>' +
       sessionHTML(s) +
+      '</div>';
+  }
+
+  /* ---------- مفيش بيانات للرمز ---------- */
+  function noDataCard(s) {
+    return '<div class="card"><h2>' + I('warning') + ' مفيش بيانات لـ' + esc(s.id) + ' لسه</h2>' +
+      '<div class="mini muted" style="line-height:1.8">الرمز موجود في الدليل (' + esc(s.ar || s.en || '') + ')، بس مفيش عليه شموع محفوظة، فالتحليل مش هيقول حاجة مفيدة. اختار طريقة تدخّل بيها بياناته:</div>' +
+      '<div class="contact" style="margin-top:10px">' +
+      '<button class="btn sm primary block" data-act="go-data" data-k="csv">استيراد تاريخ من CSV</button>' +
+      '<button class="btn sm ghost block" data-act="go-data" data-k="manual">إدخال شمعة يدوي</button>' +
+      (s.live ? '<button class="btn sm ghost block" data-act="go-data" data-k="live">جيب من المصدر المباشر</button>' : '') +
+      '</div>' +
+      '<div class="tiny muted" style="margin-top:10px">الرموز اللي عندها بيانات جاهزة في التطبيق: ' + arDigits(D.SYMBOLS.length) + ' أداة (مصر، أمريكا، مؤشرات، خليج، عملات، سلع، كريبتو).</div>' +
       '</div>';
   }
 
@@ -388,7 +511,7 @@
 
   function viewChart() {
     var s = sym(state.sym), a = analyze(state.sym, state.tf);
-    if (!a.ok) return symbolBar(s) + '<div class="card"><b>مش قادر أرسم</b><div class="mini muted">' + esc(a.reason) + '</div></div>' + CREDIT;
+    if (!a.ok) return symbolBar(s) + (a.src === 'none' ? noDataCard(s) : '<div class="card"><b>مش قادر أرسم</b><div class="mini muted">' + esc(a.reason) + '</div></div>') + CREDIT;
     var inds = [
       ['ema20', 'EMA20'], ['ema50', 'EMA50'], ['ema200', 'EMA200'], ['bb', 'بولينجر'],
       ['vwap', 'VWAP'], ['sr', 'دعم/مقاومة'], ['fib', 'فيبوناتشي'], ['piv', 'بيفوت'],
@@ -1128,7 +1251,7 @@
     html += '<div class="card"><h2>' + I('download') + ' استيراد CSV</h2>' +
       '<div class="mini muted" style="margin-bottom:8px">سطر لكل شمعة: <b>التاريخ,افتتاح,أعلى,أدنى,إغلاق,حجم</b>. التاريخ يقبل <b>2026-12-18</b> أو <b>2026-12-18 14:30</b>. لو فيه سطر عنوان (date,open…) هيتشال لوحده. الاستيراد بيستبدل سلسلة الرمز على الإطار المختار.</div>' +
       '<label class="field"><span>الرمز والإطار</span><select id="csvSym">' + D.SYMBOLS.map(function (x) {
-        return '<option value="' + x.id + '">' + esc(x.id) + '</option>';
+        return '<option value="' + x.id + '"' + (x.id === state.sym ? ' selected' : '') + '>' + esc(x.id) + '</option>';
       }).join('') + '</select></label>' +
       '<label class="field"><span>الإطار</span><select id="csvTf">' + D.TFS.map(function (t) {
         return '<option value="' + t.k + '"' + (t.k === state.tf ? ' selected' : '') + '>' + t.ar + '</option>';
@@ -1233,7 +1356,9 @@
   }
 
   function pickSymbol(id) {
-    state.sym = id; chartEnd = null; crosshair = null; save(); render();
+    state.sym = id; chartEnd = null; crosshair = null; state.q = '';
+    state.recent = [id].concat((state.recent || []).filter(function (x) { return x !== id; })).slice(0, 10);
+    save(); render();
   }
 
   function refreshLive() {
@@ -1410,6 +1535,17 @@
     if (act === 'about') { openSheet(aboutSheet()); return; }
     if (act === 'close-sheet') { closeSheet(); return; }
     if (act === 'pick') { pickSymbol(el.dataset.id); return; }
+    if (act === 'sr-pick') { pickSymbol(el.dataset.id); return; }
+    if (act === 'go-data') {
+      state.view = 'data';
+      try { history.replaceState(null, '', '#data'); } catch (err) {}
+      save(); render();
+      setTimeout(function () {
+        var sel = el.dataset.k === 'csv' ? document.getElementById('csvSym') : document.getElementById('mnSym');
+        if (sel) { sel.value = state.sym; }
+      }, 60);
+      return;
+    }
     if (act === 'open') { state.sym = el.dataset.id; state.view = 'analyze'; chartEnd = null; save(); render(); return; }
     if (act === 'sym-pick') { pickSymbol(el.dataset.id); closeSheet(); return; }
     if (act === 'tf') { state.tf = el.dataset.tf; chartEnd = null; save(); render(); return; }
@@ -1456,7 +1592,19 @@
     }
   });
 
+  document.addEventListener('keydown', function (e) {
+    if (e.target && e.target.id === 'symQ' && e.key === 'Enter') {
+      var first = document.querySelector('.srow');
+      if (first) { e.preventDefault(); pickSymbol(first.dataset.id); }
+    }
+  });
   document.addEventListener('input', function (e) {
+    if (e.target && e.target.id === 'symQ') {
+      state.q = e.target.value;
+      var box = document.getElementById('sres');
+      if (box) box.innerHTML = searchResultsHTML(state.q);
+      return;
+    }
     if (e.target && /^rk(Bal|Pct|Entry|Stop|Target)$/.test(e.target.id)) {
       state.risk.balance = Number((document.getElementById('rkBal') || {}).value || 0);
       state.risk.riskPct = Number((document.getElementById('rkPct') || {}).value || 0);
