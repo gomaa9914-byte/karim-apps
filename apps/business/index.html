@@ -7,10 +7,12 @@
 <link rel="icon" href="../../assets/icons/icon-192.png">
 <link rel="stylesheet" href="../../assets/css/app.css">
 <style>
-  .seg.flow{display:flex;gap:6px;padding:8px 12px;overflow-x:auto}
-  .seg.flow::-webkit-scrollbar{display:none}
-  .seg.flow button{flex:0 0 auto;padding:10px 14px;border-radius:11px;border:1px solid var(--line);
-    background:var(--surface);color:var(--muted);font-size:13px;font-weight:700;white-space:nowrap}
+  .seg.flow{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px;padding:8px 8px}
+  .seg.flow button{
+    padding:10px 2px;border-radius:10px;border:1px solid var(--line);min-width:0;
+    background:var(--surface);color:var(--muted);font-size:11.5px;font-weight:700;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  }
   .seg.flow button.on{background:rgba(90,178,255,.18);color:#9fd3ff;border-color:rgba(90,178,255,.45)}
   .kpis{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
   .kpi{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:13px}
@@ -55,7 +57,7 @@
     <button data-view="sell">بيع</button>
     <button data-view="stockin">تزويد</button>
     <button data-view="items">الأصناف</button>
-    <button data-view="returns">مرتجعات</button>
+    <button data-view="returns">مرتجع</button>
     <button data-view="scan">باركود</button>
   </nav>
 
