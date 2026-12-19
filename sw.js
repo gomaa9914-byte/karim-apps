@@ -1,6 +1,6 @@
 /* Service worker: يخلي التطبيقات تفتح بدون إنترنت بعد أول زيارة.
    الملفات الصوتية للقرآن تتخزن من داخل تطبيق القرآن نفسه (cache منفصل). */
-var VERSION = 'karim-apps-v18';
+var VERSION = 'karim-apps-v19';
 var PRECACHE = [
   './',
   './index.html',
@@ -20,6 +20,7 @@ var PRECACHE = [
   './apps/quran/mushaf.js',
   './apps/quran/reciters.js',
   './apps/quran/prayer.js',
+  './apps/quran/tafsir.js',
   './apps/ai/index.html',
   './apps/ai/app.js',
   './apps/shop/index.html',

@@ -28,7 +28,7 @@
   var pending = {};
 
   function loadPrefs() {
-    var d = { reciterId: RECITERS.length ? RECITERS[0].id : '', moshafIdx: 0, font: 1, lastSurah: 0, loc: null, method: 'egypt' };
+    var d = { reciterId: RECITERS.length ? RECITERS[0].id : '', moshafIdx: 0, font: 1, lastSurah: 0, loc: null, method: 'egypt', tafsir: false };
     try {
       var p = JSON.parse(localStorage.getItem(PREF) || 'null');
       if (!p) return d;
@@ -111,7 +111,11 @@
       'النص محفوظ زي ما هو بالحرف من غير أي تعديل.<br><br>' +
       '<b>التلاوات:</b> mp3quran.net — ' +
       '<a href="https://www.mp3quran.net/privacy-en.html" target="_blank" rel="noopener" style="color:#ffd875">شروط الموقع</a><br>' +
-      'الصوت بيتحمل سورة سورة، فمش كله جوه التطبيق.' +
+      'الصوت بيتحمل سورة سورة، فمش كله جوه التطبيق.<br><br>' +
+      '<b>التفسير:</b> ' + esc((window.TAFSIR || {}).name || 'التفسير الميسر') + ' — ' + esc((window.TAFSIR || {}).publisher || 'مجمع الملك فهد لطباعة المصحف الشريف') + '<br>' +
+      'الإصدار: ' + esc((window.TAFSIR || {}).version || '') + ' · المصدر: ' +
+      '<a href="https://quranenc.com/ar/browse/arabic_moyassar" target="_blank" rel="noopener" style="color:#ffd875">QuranEnc.com</a><br>' +
+      'منشور بشروط الناشر: بدون تعديل، مع ذكر الناشر والمصدر ورقم الإصدار.' +
       '</div>';
   }
 
@@ -151,9 +155,22 @@
   }
 
   /* ================= القراءة ================= */
+  function tafsirOf(n) {
+    var T = window.TAFSIR;
+    if (!T || !T.surahs) return [];
+    return T.surahs[n - 1] || [];
+  }
   function mushafHTML(n) {
     var ayahs = ayahsOf(n);
     var out = '';
+    if (prefs.tafsir) {
+      var taf = tafsirOf(n);
+      ayahs.forEach(function (t, i) {
+        out += '<div class="ayblock"><div class="aytext">' + esc(t) + '<span class="num">' + arNum(i + 1) + '</span></div>' +
+          (taf[i] ? '<div class="taf">' + esc(taf[i]) + '</div>' : '') + '</div>';
+      });
+      return out;
+    }
     ayahs.forEach(function (t, i) {
       out += '<span class="ay" id="ay-' + (i + 1) + '">' + esc(t) + '<span class="num">' + arNum(i + 1) + '</span> </span>';
     });
@@ -163,9 +180,10 @@
     var m = surahMeta(n);
     var html = '<div class="rhead">' +
       '<button class="btn sm ghost" data-act="back-list">' + I('prev') + ' كل السور</button>' +
-      '<span class="grow">' + esc(m.ar) + ' · ' + nAya(m.ayahs) + ' · ' + esc(m.type || '') + '</span>' +
-      '</div>';
-    html += '<div class="mushaf f' + (prefs.font || 0) + '" id="mushaf">' + mushafHTML(n) + '</div>';
+      '<button class="btn sm ' + (prefs.tafsir ? 'gold' : 'ghost') + '" data-act="toggle-tafsir">' + (prefs.tafsir ? 'التفسير ظاهر' : 'التفسير') + '</button>' +
+      '</div>' +
+      '<div class="mini muted" style="margin:0 4px 8px">' + esc(m.ar) + ' · ' + nAya(m.ayahs) + ' · ' + esc(m.type || '') + '</div>';
+    html += '<div class="mushaf f' + (prefs.font || 0) + (prefs.tafsir ? ' with-taf' : '') + '" id="mushaf">' + mushafHTML(n) + '</div>';
     html += '<div class="nav2">' +
       (n > 1 ? '<button class="btn sm ghost" data-open="' + (n - 1) + '">' + I('prev') + ' ' + esc(surahMeta(n - 1).ar) + '</button>' : '') +
       '<button class="btn sm gold" data-act="tasmee-here">' + I('pen') + ' تسميع السورة</button>' +
@@ -561,6 +579,7 @@
     if (!el) return;
     var act = el.dataset.act;
     if (act === 'back-list') { openSurah = null; render(); return; }
+    if (act === 'toggle-tafsir') { prefs.tafsir = !prefs.tafsir; savePrefs(); render(); return; }
     if (act === 'pick-reciter') { openSheet(pickerSheet('')); return; }
     if (act === 'tasmee-here') {
       ts.surah = openSurah || 1; ts.ayah = 1; ts.result = null; ts.typed = ''; ts.revealed = true;
