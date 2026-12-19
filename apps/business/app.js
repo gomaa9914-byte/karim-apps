@@ -66,6 +66,8 @@
     if (view === 'sell' || view === 'stockin') wireSelects();
     if (view === 'scan') startScan();
     else stopScan();
+    var rf = document.getElementById('restoreFile');
+    if (rf) rf.addEventListener('change', function () { restoreFromFile(this.files && this.files[0]); });
   }
 
   function lowItems() {
@@ -113,6 +115,13 @@
         '<span>' + money(s.total) + '</span><span class="mini">' + dt.getHours() + ':' + String(dt.getMinutes()).padStart(2, '0') + '</span></div>';
     });
     html += '</div>';
+
+    html += '<div class="card"><h2>نسخة احتياطية</h2>' +
+      '<div class="mini muted" style="margin-bottom:10px">نزّل ملف فيه كل الأصناف والمبيعات والمرتجعات، وارجعه في أي وقت أو على موبايل تاني.</div>' +
+      '<div class="row" style="gap:8px"><button class="btn sm primary grow" data-act="backup">تنزيل نسخة</button>' +
+      '<button class="btn sm ghost grow" data-act="restore">استرجاع من ملف</button></div>' +
+      '<input type="file" id="restoreFile" accept="application/json,.json" hidden>' +
+      '<div class="mini" id="backupNote" style="margin-top:8px;min-height:14px"></div></div>';
 
     if (!state.items.length) {
       html += '<div class="card"><b>ابدأ من هنا</b><div class="mini muted" style="margin:6px 0 10px">ضيف أصنافك الأول: الاسم، الوحدة، سعر الشراء، سعر البيع، والكمية.</div>' +
@@ -179,7 +188,8 @@
       html += '<div class="item">' +
         '<div class="qty' + (low ? ' low' : '') + '">' + n(i.qty) + '<div class="mini">' + esc(i.unit || '') + '</div></div>' +
         '<div class="nm"><b>' + esc(i.name) + '</b><span>شراء ' + n(i.cost) + ' · بيع ' + n(i.price) + ' · حد التنبيه ' + n(i.low) + '</span></div>' +
-        '<button class="btn sm ghost" data-act="edit-item" data-id="' + i.id + '">تعديل</button></div>';
+        '<button class="btn sm ghost" data-act="edit-item" data-id="' + i.id + '">تعديل</button>' +
+        '<button class="btn sm gold" data-act="quick-sell" data-id="' + i.id + '">بيع</button></div>';
     });
     html += CREDIT;
     return html;
@@ -424,6 +434,43 @@
     });
   }
 
+  function downloadBackup() {
+    var data = JSON.stringify({ app: 'stock', version: 1, exportedAt: new Date().toISOString(), items: state.items, sales: state.sales, moves: state.moves, returns: state.returns }, null, 2);
+    var blob = new Blob([data], { type: 'application/json' });
+    var url = URL.createObjectURL(blob);
+    var d = new Date();
+    var name = 'stock-backup-' + d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') + '.json';
+    var a = document.createElement('a');
+    a.href = url; a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+    var note = document.getElementById('backupNote');
+    if (note) note.textContent = 'اتنزل الملف: ' + name;
+  }
+
+  function restoreFromFile(file) {
+    var note = document.getElementById('backupNote');
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function () {
+      try {
+        var data = JSON.parse(String(reader.result));
+        if (!data || !Array.isArray(data.items)) throw new Error('الملف مش نسخة احتياطية صحيحة');
+        if (!confirm('هيتم استبدال كل البيانات الحالية بالنسخة دي (' + data.items.length + ' صنف). متأكد؟')) return;
+        state.items = data.items || [];
+        state.sales = Array.isArray(data.sales) ? data.sales : [];
+        state.moves = Array.isArray(data.moves) ? data.moves : [];
+        state.returns = Array.isArray(data.returns) ? data.returns : [];
+        save(); render();
+        var n2 = document.getElementById('backupNote');
+        if (n2) n2.textContent = 'اترجعت النسخة: ' + state.items.length + ' صنف';
+      } catch (e) {
+        if (note) note.textContent = 'مش قادر أقرا الملف: ' + (e && e.message ? e.message : '');
+      }
+    };
+    reader.readAsText(file);
+  }
+
   function toast(msg) {
     var t = document.createElement('div');
     t.textContent = msg;
@@ -457,6 +504,12 @@
       if (!confirm('حذف الصنف؟')) return;
       state.items = state.items.filter(function (i) { return i.id !== el.dataset.id; });
       save(); closeSheet(); render(); return;
+    }
+    if (act === 'backup') { downloadBackup(); return; }
+    if (act === 'restore') {
+      var inp = document.getElementById('restoreFile');
+      if (inp) { inp.value = ''; inp.click(); }
+      return;
     }
     if (act === 'bc-find') { bcFind(); return; }
     if (act === 'scan-cam') { startCamera(); return; }
