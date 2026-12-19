@@ -394,7 +394,7 @@
     html += '<div class="card center"><h2>' + I('target') + ' القبلة</h2>' +
       '<div class="compass"><div class="needle" id="qNeedle" style="transform:rotate(' + qd + 'deg)">' +
       '<span class="arrow"></span></div><div class="cdot"></div></div>' +
-      '<div class="mini" id="qInfo">القبلة على ' + Math.round(qd) + '° من الشمال</div>' +
+      '<div class="mini" id="qInfo">القبلة على <span dir="ltr">' + Math.round(qd) + '&deg;</span> من الشمال</div>' +
       '<div class="row" style="gap:8px;justify-content:center;margin-top:10px">' +
       '<button class="btn sm gold" data-act="compass-on">شغّل البوصلة</button></div>' +
       '<div class="mini muted" style="margin-top:10px;line-height:1.7">البوصلة بتقرأ حساس الموبايل. لو مشتغلتش أو قراءتها مش ثابتة، استخدم الزاوية المكتوبة فوق مع بوصلة عادية: خلي الشمال قصادك ولف الموبايل لحد الزاوية دي.</div>' +
@@ -429,7 +429,7 @@
     if (needle) needle.style.transform = 'rotate(' + (qd - h) + 'deg)';
     if (info) {
       var diff = ((qd - h) % 360 + 540) % 360 - 180;
-      info.textContent = Math.abs(diff) < 6 ? 'أنت في اتجاه القبلة تقريبًا' : 'لف الموبايل ' + (diff > 0 ? 'يمين' : 'شمال') + ' ' + Math.round(Math.abs(diff)) + '°';
+      info.innerHTML = Math.abs(diff) < 6 ? 'أنت في اتجاه القبلة تقريبًا' : 'لف الموبايل ' + (diff > 0 ? 'يمين' : 'شمال') + ' <span dir="ltr">' + Math.round(Math.abs(diff)) + '&deg;</span>';
     }
   }
   function startCompass() {
@@ -449,7 +449,7 @@
     setTimeout(function () {
       if (!compassData.ok) {
         var info = document.getElementById('qInfo');
-        if (info) info.textContent = 'مفيش قراءة من حساس الموبايل — استخدم الزاوية ' + Math.round(qiblaDeg()) + '° مع بوصلة عادية.';
+        if (info) info.innerHTML = 'مفيش قراءة من حساس الموبايل — استخدم الزاوية <span dir="ltr">' + Math.round(qiblaDeg()) + '&deg;</span> مع بوصلة عادية.';
       }
     }, 1800);
   }
