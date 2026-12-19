@@ -391,7 +391,7 @@
       ? (surahMeta(r.from.s).ar + ' · من آية ' + r.from.a + ' لآية ' + r.to.a)
       : (fromN + ' ← ' + toN);
     var now = new Date();
-    var hm = now.getHours() + ':' + two(now.getMinutes());
+    var hm = two(now.getHours()) + ':' + two(now.getMinutes());
     var past = hm >= w.time;
     var html = '<div class="card wird' + (done ? ' done' : '') + '">' +
       '<div class="row between" style="margin-bottom:6px">' +
