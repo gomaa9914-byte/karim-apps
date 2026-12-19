@@ -517,7 +517,7 @@
   }
   function syncTick() {
     if (timerInt) { clearInterval(timerInt); timerInt = null; }
-    if (state.run && view === 'timer') timerInt = setInterval(tick, 500);
+    if (state.run) timerInt = setInterval(tick, 500);
   }
   function tick() {
     var r = state.run;
@@ -679,7 +679,8 @@
       html += '<div class="divider"></div><div class="mini" style="margin-bottom:4px">لكل مادة</div>';
       rows.forEach(function (r) {
         html += '<div class="subj-row">' + I(r.ico) + '<span class="grow">' + esc(r.name) + '</span>' +
-          '<span class="mini">' + num(r.tasks) + ' مهمة</span><span class="badge">' + num(r.mins) + ' د</span></div>';
+          '<span class="mini">' + (r.tasks ? num(r.tasks) + ' مهمة' : '') + '</span>' +
+          (r.mins ? '<span class="badge">' + num(r.mins) + ' د</span>' : '') + '</div>';
       });
       var weak = Object.keys(w.bySubj).map(function (k) { return w.bySubj[k]; })
         .filter(function (r) { return !r.tasks && !r.mins; });
