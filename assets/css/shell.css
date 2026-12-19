@@ -27,6 +27,7 @@ body{
 a{color:inherit;text-decoration:none}
 button{font-family:inherit}
 
+.in-app .topbar{display:none}
 .topbar{
   flex:0 0 auto;
   display:flex;align-items:center;justify-content:space-between;

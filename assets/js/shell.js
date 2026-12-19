@@ -19,6 +19,8 @@
       t.classList.toggle('active', (t.dataset.route === 'home' && !key) || t.dataset.route === key);
     });
 
+    document.body.classList.toggle('in-app', !!key);
+
     if (!key) {
       home.hidden = false;
       wrap.hidden = true;
