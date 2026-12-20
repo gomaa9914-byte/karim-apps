@@ -10,12 +10,13 @@
 
   var state = load();
   var view = 'home';
+  var formPhoto = '';
 
   function contactHTML() {
     return '<div class="contact">' +
       '<a href="tel:+201126214046">' + I('phone') + ' +20 112 621 4046</a>' +
       '<a href="mailto:gomaa9914@gmail.com">' + I('mail') + ' gomaa9914@gmail.com</a>' +
-      /* مكان لينكدإن — يتحط هنا لما يجهز */
+      /* مكان لينكدإن، يتحط هنا لما يجهز */
     '</div>';
   }
   function aboutHTML() {
@@ -31,7 +32,7 @@
       return s;
     } catch (e) { return JSON.parse(JSON.stringify(DEFAULTS)); }
   }
-  function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { try { toast('مساحة الجهاز اتملّت، شيل صور قديمة أو نزّل نسخة احتياطية'); } catch (e2) {} } }
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
@@ -52,7 +53,9 @@
     var d = new Date();
     var days = ['الأحد', 'الاتنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
     document.getElementById('todayLine').textContent = days[d.getDay()] + ' ' + d.getDate() + '/' + (d.getMonth() + 1) + '/' + d.getFullYear();
-    document.getElementById('stockBadge').textContent = state.items.length + ' صنف';
+    var lowN = lowItems().length;
+    document.getElementById('stockBadge').textContent = state.items.length + ' صنف' + (lowN ? ' · ' + lowN + ' تحت الحد' : '');
+    document.getElementById('stockBadge').className = 'badge ' + (lowN ? 'red' : 'blue');
     document.querySelectorAll('#seg button').forEach(function (b) { b.classList.toggle('on', b.dataset.view === view); });
 
     var v = document.getElementById('view');
@@ -66,6 +69,8 @@
     if (view === 'sell' || view === 'stockin') wireSelects();
     if (view === 'scan') startScan();
     else stopScan();
+    var pin = document.getElementById('photoIn');
+    if (pin) pin.addEventListener('change', function () { onPhotoEntry(this.files && this.files[0]); });
     var rf = document.getElementById('restoreFile');
     if (rf) rf.addEventListener('change', function () { restoreFromFile(this.files && this.files[0]); });
   }
@@ -132,7 +137,7 @@
   }
 
   function itemOptions(selected) {
-    if (!state.items.length) return '<option value="">مفيش أصناف — ضيفها الأول</option>';
+    if (!state.items.length) return '<option value="">مفيش أصناف، ضيفها الأول</option>';
     return state.items.map(function (i) {
       return '<option value="' + i.id + '"' + (i.id === selected ? ' selected' : '') + '>' + esc(i.name) + ' (' + n(i.qty) + ' ' + esc(i.unit || '') + ')</option>';
     }).join('');
@@ -185,11 +190,13 @@
     if (!state.items.length) return html + '<div class="empty">مفيش أصناف. اضغط "صنف جديد" وابدأ.</div>' + CREDIT;
     state.items.forEach(function (i) {
       var low = Number(i.qty) <= Number(i.low || 0);
-      html += '<div class="item">' +
+      html += '<div class="item" style="flex-wrap:wrap">' +
+        (i.photo ? '<img class="thumb" src="' + i.photo + '" alt="">' : '') +
+        '<div class="nm"><b>' + esc(i.name) + '</b><span>شراء ' + n(i.cost) + ' · بيع ' + n(i.price) + ' · حد ' + n(i.low) + '</span></div>' +
         '<div class="qty' + (low ? ' low' : '') + '">' + n(i.qty) + '<div class="mini">' + esc(i.unit || '') + '</div></div>' +
-        '<div class="nm"><b>' + esc(i.name) + '</b><span>شراء ' + n(i.cost) + ' · بيع ' + n(i.price) + ' · حد التنبيه ' + n(i.low) + '</span></div>' +
-        '<button class="btn sm ghost" data-act="edit-item" data-id="' + i.id + '">تعديل</button>' +
-        '<button class="btn sm gold" data-act="quick-sell" data-id="' + i.id + '">بيع</button></div>';
+        '<div class="acts" style="display:flex;gap:6px;flex:1 1 100%;margin-top:8px">' +
+        '<button class="btn sm gold grow" data-act="quick-sell" data-id="' + i.id + '">بيع</button>' +
+        '<button class="btn sm ghost grow" data-act="edit-item" data-id="' + i.id + '">تعديل</button></div></div>';
     });
     html += CREDIT;
     return html;
@@ -212,7 +219,7 @@
     if (!rm.length) html += '<div class="mini muted" style="margin-top:8px">مفيش مرتجعات.</div>';
     rm.slice().reverse().slice(0, 10).forEach(function (r) {
       var dt = new Date(r.at);
-      html += '<div class="list-row"><span class="grow ellipsis">' + esc(r.name) + ' × ' + n(r.qty) + (r.reason ? ' — ' + esc(r.reason) : '') + '</span>' +
+      html += '<div class="list-row"><span class="grow ellipsis">' + esc(r.name) + ' × ' + n(r.qty) + (r.reason ? '، ' + esc(r.reason) : '') + '</span>' +
         '<span>' + money(r.qty * r.price) + '</span><span class="mini">' + (r.restocked ? 'للمخزن' : 'بدون مخزون') + '</span></div>';
     });
     html += '</div>';
@@ -221,7 +228,7 @@
 
   function viewScan() {
     var html = '<div class="card"><h2>باركود</h2>' +
-      '<div class="mini muted" style="margin-bottom:10px">اكتب رقم الباركود أو امسحه بالكاميرا (لو متاح على الموبايل).</div>' +
+      '<div class="mini muted" style="margin-bottom:10px">اكتب رقم الباركود، أو صوّره بكاميرا الموبايل. القراءة بتحصل على الجهاز من غير نت.</div>' +
       '<div class="row" style="gap:8px"><input id="bcInput" placeholder="رقم الباركود" inputmode="numeric" style="flex:1">' +
       '<button class="btn primary" data-act="bc-find">بحث</button></div>' +
       '<div id="bcResult" style="margin-top:10px"></div>' +
@@ -229,6 +236,12 @@
       '<video id="scanVideo" style="width:100%;border-radius:14px;margin-top:10px;display:none" playsinline muted></video>' +
       '<div class="mini muted" id="scanNote" style="margin-top:8px"></div>' +
       '</div>';
+    html += '<div class="card"><h2>صنف جديد بالصورة</h2>' +
+      '<div class="mini muted" style="margin-bottom:10px">صوّر الصنف أو علبته. الصورة بتتحفظ مع الصنف، ولو الباركود ظاهر في الصورة بيتقرا لوحده ويتحط في الخانة، والباقي بتكتبه انت.</div>' +
+      '<button class="btn primary block" data-act="photo-entry">' + I('camera') + ' صوّر وصنّف</button>' +
+      '<input type="file" id="photoIn" accept="image/*" capture="environment" hidden>' +
+      '<div class="mini" id="photoEntryNote" style="margin-top:8px;min-height:14px"></div>' +
+      '<div class="mini muted" style="margin-top:8px">قراءة الاسم والسعر من الصورة نفسها (OCR) محتاجة خدمة مدفوعة على النت، الشاشة دي مش بتوعد بيها، وبتقرا الباركود بس.</div></div>';
     html += CREDIT;
     return html;
   }
@@ -334,13 +347,29 @@
   function openSheet(html) {
     sheet.innerHTML = html;
     sheetBack.classList.add('open');
+    var fp = document.getElementById('fPhoto');
+    if (fp) fp.addEventListener('change', function () {
+      var f = this.files && this.files[0];
+      if (!f) return;
+      var note = document.getElementById('photoNote');
+      shrinkImage(f, 560, 0.6).then(function (d) {
+        formPhoto = d;
+        var old = sheet.querySelector('.photoPrev');
+        if (old) old.remove();
+        var im = document.createElement('img');
+        im.className = 'photoPrev'; im.src = d; im.alt = 'صورة الصنف';
+        if (note && note.parentNode) note.parentNode.appendChild(im);
+        if (note) note.textContent = 'الصورة جاهزة (' + Math.round(d.length / 1400) + ' كيلو تقريباً)، هتتحفظ مع الصنف.';
+      }).catch(function () { if (note) note.textContent = 'مش قادر أقرا الصورة'; });
+    });
   }
   function closeSheet() { sheetBack.classList.remove('open'); sheet.innerHTML = ''; }
   sheetBack.addEventListener('click', function (e) { if (e.target === sheetBack) closeSheet(); });
 
-  function itemForm(it) {
+  function itemForm(it, photoOverride) {
     var isNew = !it;
-    it = it || { name: '', unit: 'قطعة', cost: '', price: '', qty: 0, low: 5, barcode: '' };
+    it = it || { name: '', unit: 'قطعة', cost: '', price: '', qty: 0, low: 5, barcode: '', photo: '' };
+    formPhoto = photoOverride !== undefined ? photoOverride : (it.photo || '');
     return '<h3>' + (isNew ? 'صنف جديد' : 'تعديل الصنف') + '</h3>' +
       '<label class="field"><span>اسم الصنف</span><input id="fName" value="' + esc(it.name) + '"></label>' +
       '<div class="row" style="gap:8px"><label class="field grow"><span>الوحدة</span><input id="fUnit" value="' + esc(it.unit || '') + '" placeholder="قطعة / كرتونة / كيلو"></label>' +
@@ -349,6 +378,13 @@
       '<label class="field grow"><span>سعر البيع</span><input id="fPrice" type="number" inputmode="decimal" value="' + esc(it.price) + '"></label></div>' +
       '<div class="row" style="gap:8px"><label class="field grow"><span>حد التنبيه (يطلع تحذير لو الكمية وصلت له)</span><input id="fLow" type="number" inputmode="decimal" value="' + esc(it.low) + '"></label></div>' +
       '<label class="field"><span>باركود (اختياري)</span><input id="fBarcode" inputmode="numeric" value="' + esc(it.barcode || '') + '"></label>' +
+      '<div class="field"><span>صورة الصنف (اختياري)</span>' +
+        '<div class="row" style="gap:8px"><button type="button" class="btn sm ghost grow" data-act="pick-photo">' + I('camera') + ' صوّر الصنف</button>' +
+        '<button type="button" class="btn sm ghost" data-act="clear-photo">شيل الصورة</button></div>' +
+        '<input type="file" id="fPhoto" accept="image/*" capture="environment" hidden>' +
+        '<div class="mini muted" id="photoNote" style="margin-top:6px">الصورة بتتحفظ على الجهاز وبتتصغّر أوتوماتيك.</div>' +
+        (formPhoto ? '<img class="photoPrev" src="' + formPhoto + '" alt="صورة الصنف">' : '') +
+      '</div>' +
       '<div class="actions"><button class="btn ghost" data-act="close-sheet">إلغاء</button>' +
       '<button class="btn primary" data-act="save-item" data-id="' + (it.id || '') + '">حفظ</button></div>' +
       (isNew ? '' : '<button class="btn sm danger block" style="margin-top:10px" data-act="del-item" data-id="' + it.id + '">حذف الصنف</button>');
@@ -364,7 +400,8 @@
       cost: Number((document.getElementById('fCost') || {}).value || 0),
       price: Number((document.getElementById('fPrice') || {}).value || 0),
       low: Number((document.getElementById('fLow') || {}).value || 0),
-      barcode: ((document.getElementById('fBarcode') || {}).value || '').trim()
+      barcode: ((document.getElementById('fBarcode') || {}).value || '').trim(),
+      photo: formPhoto || ''
     };
     if (id) {
       var it = itemById(id);
@@ -376,7 +413,56 @@
     save(); closeSheet(); render();
   }
 
-  /* ---------- باركود ---------- */
+  /* ---------- صور ---------- */
+  function shrinkImage(file, max, quality) {
+    return new Promise(function (res, rej) {
+      var fr = new FileReader();
+      fr.onload = function () {
+        var img = new Image();
+        img.onload = function () {
+          var w = img.width, h = img.height;
+          var sc = Math.min(1, max / Math.max(w, h));
+          var cv = document.createElement('canvas');
+          cv.width = Math.max(1, Math.round(w * sc)); cv.height = Math.max(1, Math.round(h * sc));
+          cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+          res(cv.toDataURL('image/jpeg', quality));
+        };
+        img.onerror = function () { rej(new Error('الصورة مش مقروءة')); };
+        img.src = fr.result;
+      };
+      fr.onerror = function () { rej(new Error('مش قادر أقرا الملف')); };
+      fr.readAsDataURL(file);
+    });
+  }
+
+  function onPhotoEntry(file) {
+    if (!file) return;
+    var note = document.getElementById('photoEntryNote');
+    if (note) note.textContent = 'بجهّز الصورة…';
+    shrinkImage(file, 900, 0.72).then(function (big) {
+      var det = ('BarcodeDetector' in window) ? new window.BarcodeDetector({ formats: ['ean_13', 'ean_8', 'code_128', 'upc_a', 'upc_e', 'qr_code', 'itf'] }) : null;
+      var step = det ? fetch(big).then(function (r) { return r.blob(); })
+        .then(function (b) { return createImageBitmap(b); })
+        .then(function (bm) { return det.detect(bm); }) : Promise.resolve([]);
+      return step.catch(function () { return []; }).then(function (codes) {
+        var code = (codes && codes.length) ? String(codes[0].rawValue || '') : '';
+        return shrinkImage(file, 560, 0.6).then(function (small) {
+          var found = code ? state.items.find(function (i) { return (i.barcode || '') === code; }) : null;
+          if (found) {
+            if (note) note.textContent = 'الباركود ' + code + ' مسجّل بالفعل: ' + found.name + '، الصورة هتتحدث عليه.';
+            openSheet(itemForm(found, small));
+            return;
+          }
+          openSheet(itemForm(null, small));
+          var bc = document.getElementById('fBarcode');
+          if (bc && code) bc.value = code;
+          if (note) note.textContent = code ? ('اتقرأ باركود ' + code + '، كمّل الاسم والسعر') : 'الصورة اتاخدت. الباركود مش ظاهر فيها، اكتبه لو محتاج.';
+        });
+      });
+    }).catch(function (e) {
+      if (note) note.textContent = 'مش قادر أقرا الصورة: ' + (e && e.message ? e.message : 'خطأ');
+    });
+  }
   var scanStream = null, scanTimer = null;
 
   function bcFind() {
@@ -513,6 +599,7 @@
     }
     if (act === 'bc-find') { bcFind(); return; }
     if (act === 'scan-cam') { startCamera(); return; }
+    if (act === 'photo-entry') { var pi = document.getElementById('photoIn'); if (pi) { pi.value = ''; pi.click(); } return; }
     if (act === 'quick-sell') {
       var it2 = itemById(el.dataset.id);
       if (!it2) return;
@@ -530,6 +617,8 @@
     var act = el.dataset.act;
     if (act === 'close-sheet') closeSheet();
     else if (act === 'save-item') saveItemForm(el.dataset.id || null);
+    else if (act === 'pick-photo') { var fp = document.getElementById('fPhoto'); if (fp) { fp.value = ''; fp.click(); } }
+    else if (act === 'clear-photo') { formPhoto = ''; var pv = sheet.querySelector('.photoPrev'); if (pv) pv.remove(); var pn = document.getElementById('photoNote'); if (pn) pn.textContent = 'الصورة اتشالت.'; }
     else if (act === 'del-item') {
       if (!confirm('حذف الصنف؟')) return;
       state.items = state.items.filter(function (i) { return i.id !== el.dataset.id; });
