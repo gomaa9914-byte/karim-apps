@@ -25,37 +25,29 @@
     points: 0,
     streak: { last: null, count: 0 },
     done: {},
+    grade: 'الصف الثاني الابتدائي',
     subjects: [
-      { id: 's1', name: 'قرآن', ico: 'book', tasks: [
-        { id: 't1', title: 'تسميع السورة', points: 10 },
-        { id: 't2', title: 'مراجعة الحفظ', points: 5 }
+      { id: 's1', name: 'رياضيات', ico: 'calc', tasks: [
+        { id: 't1', title: 'حل واجب الرياضيات', points: 10 },
+        { id: 't2', title: 'عدّ من 1 لـ 100', points: 5 },
+        { id: 't3', title: 'جمع وطرح بالأصابع', points: 5 }
       ]},
       { id: 's2', name: 'عربي', ico: 'pen', tasks: [
-        { id: 't3', title: 'قراءة صفحة بصوت عالي', points: 5 },
-        { id: 't4', title: 'كتابة الواجب', points: 10 }
+        { id: 't4', title: 'قراءة صفحة بصوت عالي', points: 5 },
+        { id: 't5', title: 'كتابة الواجب', points: 10 },
+        { id: 't6', title: 'إملاء 5 كلمات', points: 5 }
       ]},
       { id: 's3', name: 'إنجليزي', ico: 'letters', tasks: [
-        { id: 't5', title: '٥ كلمات جديدة', points: 5 },
-        { id: 't6', title: 'سماع وترديد', points: 5 }
-      ]},
-      { id: 's4', name: 'رياضيات', ico: 'calc', tasks: [
-        { id: 't7', title: 'حل الواجب', points: 10 },
-        { id: 't8', title: 'جدول الضرب', points: 5 }
-      ]},
-      { id: 's5', name: 'علوم', ico: 'flask', tasks: [
-        { id: 't9', title: 'مذاكرة الدرس', points: 5 }
-      ]},
-      { id: 's6', name: 'سلوك حلو', ico: 'heart', tasks: [
-        { id: 't10', title: 'ترتيب غرفتي', points: 5 },
-        { id: 't11', title: 'أساعد ماما', points: 5 }
+        { id: 't7', title: '5 كلمات جديدة', points: 5 },
+        { id: 't8', title: 'سماع وترديد', points: 5 },
+        { id: 't9', title: 'كتابة الحروف', points: 5 }
       ]}
     ],
     rewards: [
       { id: 'r1', name: 'حاجة حلوة', ico: 'candy', cost: 20 },
       { id: 'r2', name: 'فيلم كرتون', ico: 'film', cost: 40 },
-      { id: 'r3', name: 'كتاب جديد', ico: 'book', cost: 80 },
-      { id: 'r4', name: 'لعبة جديدة', ico: 'gamepad', cost: 120 },
-      { id: 'r5', name: 'خروجة وفيسحة', ico: 'ticket', cost: 150 }
+      { id: 'r3', name: 'لعبة صغيرة', ico: 'gamepad', cost: 60 },
+      { id: 'r4', name: 'خروجة وفيسحة', ico: 'ticket', cost: 100 }
     ],
     claims: [],
     log: [],
@@ -97,6 +89,7 @@
       if (!Array.isArray(s.log)) s.log = [];
       if (!s.streak) s.streak = { last: null, count: 0 };
       if (!s.done) s.done = {};
+      if (!s.grade) s.grade = base.grade;
       if (!s.timerCfg) s.timerCfg = { rate: 10, pts: 5, defMinutes: 25 };
       if (!Array.isArray(s.sessions)) s.sessions = [];
       if (s.run === undefined) s.run = null;
@@ -317,7 +310,16 @@
 
   function viewParent() {
     var html = weekHTML();
+    html += '<div class="card"><h2>الصف والمواد</h2>' +
+      '<label class="field"><span>الصف الدراسي</span><input id="gradeInput" value="' + esc(state.grade || '') + '"></label>' +
+      '<button class="btn sm" data-act="save-grade">حفظ الصف</button>' +
+      '<div class="divider"></div>' +
+      '<div class="mini" style="margin-bottom:8px">مواد الصف الثاني الابتدائي الجاهزة: رياضيات، عربي، إنجليزي — بتحل محل المواد الحالية.</div>' +
+      '<button class="btn sm ghost" data-act="apply-preset">استخدم مواد الصف الثاني</button>' +
+      '</div>';
+
     html += '<div class="card"><h2>الاسم والرصيد</h2>' +
+      '<div class="mini" style="margin:-4px 0 8px">' + esc(state.grade || '') + '</div>' +
       '<label class="field"><span>اسم الطفل/الطفلة</span><input id="childName" value="' + esc(state.child) + '"></label>' +
       '<div class="row" style="margin-bottom:10px"><button class="btn sm" data-act="save-child">حفظ الاسم</button>' +
       '<button class="btn sm ghost" data-act="pts" data-delta="5">+5</button>' +
@@ -824,6 +826,20 @@
         if (err) err.textContent = 'الرقم غلط، جرب تاني';
       }
       return;
+    }
+
+    if (act === 'save-grade') {
+      var g = (document.getElementById('gradeInput') || {}).value || '';
+      state.grade = g.trim();
+      save(); render(); toast('اتحفظ الصف'); return;
+    }
+    if (act === 'apply-preset') {
+      if (!confirm('هتتبدل المواد والمهام الحالية بمواد الصف الثاني (رياضيات، عربي، إنجليزي). النقاط والسجل مش هيتلمسوا. متأكد؟')) return;
+      var base2 = JSON.parse(JSON.stringify(DEFAULTS));
+      state.subjects = base2.subjects;
+      state.rewards = base2.rewards;
+      state.grade = base2.grade;
+      save(); render(); toast('اتطبقت مواد الصف الثاني'); return;
     }
 
     if (act === 'save-child') {
