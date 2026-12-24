@@ -232,3 +232,10 @@
 .hij b { font-size: 22px; color: #e8e2d2; display: block; margin-bottom: 4px; }
 .hij-row { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
 .hij-row small { color: #93a89f; font-size: 12px; }
+
+/* على الشاشات الكبيرة: عرض الصفحة زي صفحة مصحف، مش عرض الشاشة */
+@media (min-width: 620px) {
+  .mwrap, .lf, .lf-bar { max-width: 560px; margin-left: auto; margin-right: auto; }
+  .mpage { max-width: 560px; margin: 0 auto; }
+  .mtools, .mnav, .mphead { max-width: 620px; margin-left: auto; margin-right: auto; }
+}
