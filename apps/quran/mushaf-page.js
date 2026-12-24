@@ -138,7 +138,8 @@
       var m = Q.m[vi];
       var s = m[0], a = m[1], ls = m[4], le = m[5];
       if (a === 1 && s > 1) {
-        tokens.push({ type: 'header', surah: s, line: Math.max(1, ls - 1), ayah: null });
+        var hline = (n === 0) ? 1 : Math.max(1, ls - 1);
+        tokens.push({ type: 'header', surah: s, line: hline, ayah: null });
       }
       var ws = verseWords(vi);
       for (var w = 0; w < ws.length; w++) {
