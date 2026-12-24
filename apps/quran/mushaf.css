@@ -1,0 +1,180 @@
+@font-face {
+  font-family: 'QHafs';
+  src: url('fonts/UthmanicHafs.woff2') format('woff2');
+  font-display: block;
+}
+
+/* ---------- صفحة المصحف ---------- */
+.mwrap { padding: 0 2px; }
+.mpage {
+  background: #fdf8ec;
+  border-radius: 12px;
+  padding: 12px 10px;
+  color: #12100c;
+  display: grid;
+  grid-template-rows: repeat(15, minmax(0, 1fr));
+  height: calc(100dvh - 250px);
+  min-height: 380px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, .35);
+  font-family: 'QHafs', 'Noto Naskh Arabic', serif;
+  line-height: 1;
+  direction: rtl;
+}
+.mline {
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.mline.empty { opacity: 0; }
+.mw { white-space: nowrap; }
+.mline .mw { flex: 0 0 auto; }
+
+/* ميدالية رقم الآية */
+.mnum {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.38em;
+  height: 1.38em;
+  font-family: Tahoma, sans-serif;
+  font-size: 1em;
+  color: #6d4f14;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='36' fill='%23fdf8ec' stroke='%238a6a24' stroke-width='3.2'/><circle cx='50' cy='50' r='30' fill='none' stroke='%238a6a24' stroke-width='1.1'/><circle cx='50' cy='6' r='4.6' fill='%23fdf8ec' stroke='%238a6a24' stroke-width='1.8' transform='rotate(0 50 50)'/><circle cx='50' cy='6' r='4.6' fill='%23fdf8ec' stroke='%238a6a24' stroke-width='1.8' transform='rotate(30 50 50)'/><circle cx='50' cy='6' r='4.6' fill='%23fdf8ec' stroke='%238a6a24' stroke-width='1.8' transform='rotate(60 50 50)'/><circle cx='50' cy='6' r='4.6' fill='%23fdf8ec' stroke='%238a6a24' stroke-width='1.8' transform='rotate(90 50 50)'/><circle cx='50' cy='6' r='4.6' fill='%23fdf8ec' stroke='%238a6a24' stroke-width='1.8' transform='rotate(120 50 50)'/><circle cx='50' cy='6' r='4.6' fill='%23fdf8ec' stroke='%238a6a24' stroke-width='1.8' transform='rotate(150 50 50)'/><circle cx='50' cy='6' r='4.6' fill='%23fdf8ec' stroke='%238a6a24' stroke-width='1.8' transform='rotate(180 50 50)'/><circle cx='50' cy='6' r='4.6' fill='%23fdf8ec' stroke='%238a6a24' stroke-width='1.8' transform='rotate(210 50 50)'/><circle cx='50' cy='6' r='4.6' fill='%23fdf8ec' stroke='%238a6a24' stroke-width='1.8' transform='rotate(240 50 50)'/><circle cx='50' cy='6' r='4.6' fill='%23fdf8ec' stroke='%238a6a24' stroke-width='1.8' transform='rotate(270 50 50)'/><circle cx='50' cy='6' r='4.6' fill='%23fdf8ec' stroke='%238a6a24' stroke-width='1.8' transform='rotate(300 50 50)'/><circle cx='50' cy='6' r='4.6' fill='%23fdf8ec' stroke='%238a6a24' stroke-width='1.8' transform='rotate(330 50 50)'/></svg>");
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  margin: 0 .1em;
+}
+
+/* سطر عنوان سورة */
+.mband {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .6em;
+  border: 1.5px solid #b9932f;
+  border-radius: 8px;
+  background: linear-gradient(180deg, #f7efd8, #f2e6c6);
+  padding: .18em .5em;
+  font-size: .72em;
+  color: #6d4f14;
+}
+.mband b { font-weight: 700; }
+.mband i { font-style: normal; font-size: .9em; color: #5a4410; }
+
+/* ألوان التجويد */
+.tj-madd { color: #c2261c; }
+.tj-ghunnah { color: #1a7f37; }
+.tj-ikhfa { color: #8b2fa0; }
+.tj-idgham { color: #0b6b6b; }
+.tj-iqlab { color: #0a7f9c; }
+.tj-qalqala { color: #1550b8; }
+.tj-tafkhim { color: #a8760f; }
+.tj-silent { color: #9a9a9a; }
+
+/* قياس الكلمات خارج الشاشة */
+.mmeasure {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  visibility: hidden;
+  white-space: nowrap;
+  font-family: 'QHafs', 'Noto Naskh Arabic', serif;
+  direction: rtl;
+}
+.mnum i { font-style: normal; font-size: .44em; font-weight: 700; color: #6d4f14; }
+.mmeasure .mnum i { font-size: .48em; }
+.mmeasure .mhdr-probe { font-size: .72em; }
+
+/* رأس الصفحة */
+.mphead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: #0d3a34;
+  border: 1px solid rgba(233, 185, 73, .35);
+  border-radius: 10px;
+  padding: 7px 10px;
+  margin: 2px 2px 6px;
+  font-size: 12.5px;
+  color: #f3e7c8;
+}
+.mph-c {
+  background: #123f38;
+  border: 1px solid rgba(233, 185, 73, .45);
+  border-radius: 999px;
+  min-width: 40px;
+  text-align: center;
+  padding: 2px 10px;
+  font-weight: 700;
+  color: #ffd875;
+}
+.mph-r, .mph-l { opacity: .9; }
+
+.mhizb {
+  text-align: center;
+  font-size: 11.5px;
+  color: #9fc4bb;
+  margin: 6px 0 2px;
+}
+
+.mlegend-mini {
+  text-align: center;
+  font-size: 11.5px;
+  color: #ffd875;
+  padding: 8px 0 4px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* شريط الأدوات */
+.mtools {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin: 6px 2px 8px;
+}
+.mtool {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 3px;
+  border-radius: 11px;
+  border: 1px solid rgba(255, 255, 255, .1);
+  background: rgba(255, 255, 255, .06);
+  color: #dbeae6;
+  font-size: 10px;
+  font-family: inherit;
+  line-height: 1.2;
+}
+.mtool-ic .ico { width: 17px; height: 17px; color: #ffd875; }
+.mnav { display: flex; gap: 8px; margin: 0 2px; }
+.mnav .btn { flex: 1; }
+
+/* لوحة التفسير والأقسام */
+.mpanel {
+  background: #0d3a34;
+  border: 1px solid rgba(233, 185, 73, .3);
+  border-radius: 14px;
+  padding: 12px;
+  margin: 8px 2px;
+  font-size: 13px;
+  line-height: 1.9;
+}
+.mpanel h3 { margin: 0 0 8px; font-size: 14px; color: #ffd875; }
+.mpanel .taf { color: #dfeee9; }
+.mpanel .taf-ref { font-size: 11.5px; color: #9fc4bb; margin-bottom: 6px; }
+.mlegend { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; font-size: 12px; }
+.mlegend span { display: flex; align-items: center; gap: 6px; }
+.mlegend i { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+

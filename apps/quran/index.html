@@ -6,6 +6,7 @@
 <title>نور القرآن</title>
 <link rel="icon" href="../../assets/icons/icon-192.png">
 <link rel="stylesheet" href="../../assets/css/app.css">
+<link rel="stylesheet" href="mushaf.css">
 <style>
   .seg.four{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:10px 12px}
   .seg.four button{padding:11px 3px;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -99,7 +100,7 @@
   .ts-head select{flex:1}
   .ayah-box{
     background:rgba(255,255,255,.045);border:1px solid var(--line);border-radius:16px;
-    padding:14px;margin-bottom:10px;font-family:"Noto Naskh Arabic","Traditional Arabic",serif;
+    padding:14px;margin-bottom:10px;font-family:'QHafs',"Noto Naskh Arabic",serif;
     font-size:22px;line-height:2.3;text-align:center;min-height:76px;
   }
   .ayah-box.hidden-text{color:transparent;text-shadow:0 0 14px rgba(255,255,255,.35);user-select:none}
@@ -114,6 +115,28 @@
   .score .bar > i{display:block;height:100%;background:linear-gradient(90deg,#f0c65e,#7ed957)}
   .legend{display:flex;gap:12px;flex-wrap:wrap;font-size:11px;color:var(--muted);margin-top:8px}
   .legend b{font-weight:700}
+
+  #view.readmode{overflow:hidden;padding:8px 10px 6px}
+  .mlist{display:flex;flex-direction:column;gap:6px;max-height:62dvh;overflow:auto}
+  .mrow{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;
+    padding:11px 12px;border-radius:11px;border:1px solid var(--line);background:rgba(255,255,255,.05);
+    color:var(--text);font-size:13.5px;font-family:inherit;text-align:right}
+  .mrow.col{flex-direction:column;align-items:flex-start;gap:4px}
+  .mrow .muted{font-size:11.5px;color:var(--muted)}
+  .mres{font-family:'QHafs',serif;font-size:17px;line-height:1.9}
+  .mgrid{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;max-height:64dvh;overflow:auto;padding:2px}
+  .mgrid-b{padding:9px 2px;border-radius:9px;border:1px solid var(--line);background:rgba(255,255,255,.05);
+    color:var(--text);font-size:12px;font-family:inherit}
+  .mgrid-b.on{background:rgba(233,185,73,.22);border-color:rgba(233,185,73,.55);color:#ffd875;font-weight:700}
+  .tafitem{padding:10px 0;border-bottom:1px solid rgba(255,255,255,.08)}
+  .tafitem:last-child{border-bottom:0}
+  .tafitem .taf-ar{font-family:'QHafs',serif;font-size:17px;line-height:2;color:#f0e6cc;margin:4px 0 6px}
+  .tafitem .taf{color:#dfeee9;font-size:13px;line-height:1.9}
+  .adh-item{padding:10px 0;border-bottom:1px solid rgba(255,255,255,.08)}
+  .adh-item:last-child{border-bottom:0}
+  .adh-t{font-size:14.5px;line-height:2;color:#f2e9d4}
+  .adh-r{margin-top:6px;font-size:11.5px;color:#ffd875;background:rgba(233,185,73,.12);
+    border:1px solid rgba(233,185,73,.3);border-radius:9px;padding:6px 8px;text-align:center;cursor:pointer}
 </style>
 </head>
 <body>
@@ -151,10 +174,14 @@
 <div class="sheet-back" id="sheetBack"><div class="sheet" id="sheet"></div></div>
 <script src="../../assets/js/icons.js"></script>
 <script src="data.js"></script>
-<script src="mushaf.js"></script>
+<script src="quran-data.js"></script>
+<script src="adhkar.js"></script>
+<script src="duas.js"></script>
 <script src="reciters.js"></script>
 <script src="prayer.js"></script>
 <script src="tafsir.js"></script>
+<script src="mushaf-page.js"></script>
+<script src="mushaf-ui.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

@@ -19,6 +19,7 @@
 
   var prefs = loadPrefs();
   var view = 'read';
+  try { var _qv = new URLSearchParams(location.search).get('view'); if (_qv) view = _qv; } catch (e) {}
   var openSurah = null;
   var q = '';
   var ts = { surah: 1, ayah: 1, revealed: true, result: null };
@@ -91,7 +92,17 @@
     for (var i = 0; i < SURAHS.length; i++) if (SURAHS[i].n === n) return SURAHS[i];
     return { n: n, ar: 'سورة ' + n, ayahs: (MUSHAF.surahs[n - 1] || []).length, type: '' };
   }
-  function ayahsOf(n) { return MUSHAF.surahs[n - 1] || []; }
+  var AY_CACHE = {};
+  function ayahsOf(n) {
+    if (window.QURAN) {
+      if (AY_CACHE[n]) return AY_CACHE[n];
+      var out = [];
+      for (var i = 0; i < window.QURAN.m.length; i++) if (window.QURAN.m[i][0] === n) out[window.QURAN.m[i][1] - 1] = window.QURAN.v[i];
+      AY_CACHE[n] = out;
+      return out;
+    }
+    return MUSHAF.surahs[n - 1] || [];
+  }
 
   function contactHTML() {
     return '<div class="contact">' +
@@ -103,19 +114,21 @@
   function aboutHTML() {
     return '<div class="credit" style="border:0;margin:0;padding:2px 0"><span>Developed by Kareem Gomaa</span></div>' + contactHTML() +
       '<div class="divider"></div>' +
-      '<div class="mini muted" style="line-height:1.8">' +
-      '<b>نص المصحف:</b> ' + esc(MUSHAF.source || 'Tanzil Quran Text (Uthmani)') + '<br>' +
-      'حقوق النشر: Tanzil Project — رخصة Creative Commons Attribution 3.0<br>' +
-      'المصدر: <a href="https://tanzil.net" target="_blank" rel="noopener" style="color:#ffd875">tanzil.net</a> · ' +
-      '<a href="https://tanzil.net/docs/text_license" target="_blank" rel="noopener" style="color:#ffd875">نص الرخصة</a><br>' +
-      'النص محفوظ زي ما هو بالحرف من غير أي تعديل.<br><br>' +
+      '<div class="mini muted" style="line-height:1.85">' +
+      '<b>نص المصحف وتقسيم الصفحات:</b> طبعة المدينة، 604 صفحة و15 سطراً — بيانات hafsData v2.0 الموزّعة برخصة MIT في مستودع younus-ms/mushaf.<br><br>' +
+      '<b>الخط:</b> KFGQPC Uthmanic Hafs (الإصدار 18) — مجمع الملك فهد لطباعة المصحف الشريف، رخصة المستخدم النهائي للخط: الاستخدام والنسخ والتوزيع مجاناً مع منع التعديل أو البيع، والخط مضمّن كما هو.<br><br>' +
+      '<b>ألوان التجويد:</b> محسوبة بقواعد التجويد على النص العثماني بمكتبة quranic-phonemizer (رخصة MIT)، والمفتاح في التطبيق يشرح كل لون.<br><br>' +
+      '<b>أرقام الأجزاء والأحزاب:</b> تحقّق مقابل quran-meta (رخصة MIT).<br><br>' +
       '<b>التلاوات:</b> mp3quran.net — ' +
       '<a href="https://www.mp3quran.net/privacy-en.html" target="_blank" rel="noopener" style="color:#ffd875">شروط الموقع</a><br>' +
       'الصوت بيتحمل سورة سورة، فمش كله جوه التطبيق.<br><br>' +
       '<b>التفسير:</b> ' + esc((window.TAFSIR || {}).name || 'التفسير الميسر') + ' — ' + esc((window.TAFSIR || {}).publisher || 'مجمع الملك فهد لطباعة المصحف الشريف') + '<br>' +
       'الإصدار: ' + esc((window.TAFSIR || {}).version || '') + ' · المصدر: ' +
       '<a href="https://quranenc.com/ar/browse/arabic_moyassar" target="_blank" rel="noopener" style="color:#ffd875">QuranEnc.com</a><br>' +
-      'منشور بشروط الناشر: بدون تعديل، مع ذكر الناشر والمصدر ورقم الإصدار.' +
+      'منشور بشروط الناشر: بدون تعديل، مع ذكر الناشر والمصدر ورقم الإصدار.<br><br>' +
+      '<b>الأذكار:</b> «حصن المسلم من أذكار الكتاب والسنة» للشيخ سعيد بن علي بن وهف القحطاني — يسمح المؤلف بطبعه وتوزيعه مجاناً بدون حذف أو إضافة أو تغيير، وقف لله تعالى.<br><br>' +
+      '<b>أدعية من القرآن:</b> آيات من نص المصحف المحفوظ في التطبيق نفسه، مختارة في قسم مستقل.<br><br>' +
+      '<b>مواقيت الصلاة:</b> الهيئة المصرية العامة للمساحة.' +
       '</div>';
   }
 
@@ -633,18 +646,21 @@
     var v = document.getElementById('view');
 
     if (view === 'read') {
-      v.innerHTML = openSurah ? viewSurah(openSurah) : surahListHTML('read');
-      subLine.textContent = openSurah
-        ? (surahMeta(openSurah).ar + ' · ' + nAya(surahMeta(openSurah).ayahs))
-        : 'المصحف كامل على الموبايل · بدون نت';
+      v.classList.add('readmode');
+      v.innerHTML = window.MUSHAF_PAGE.view();
+      subLine.textContent = 'صفحة ' + window.MUSHAF_PAGE.arNum(window.MUSHAF_PAGE.page()) + ' · مصحف المدينة · بدون نت';
       v.scrollTop = 0;
+      window.MUSHAF_PAGE.afterRender();
     } else if (view === 'listen') {
+      v.classList.remove('readmode');
       v.innerHTML = viewListen();
       subLine.textContent = 'استماع · ' + (reciterObj() ? reciterObj().name : '');
     } else if (view === 'tasmee') {
+      v.classList.remove('readmode');
       v.innerHTML = viewTasmee();
       subLine.textContent = 'تسميع · ' + surahMeta(ts.surah).ar;
     } else {
+      v.classList.remove('readmode');
       v.innerHTML = viewSalat();
       subLine.textContent = 'مواقيت الصلاة · ' + (prefs.loc || CITIES[0]).n;
       startSalatTick();
@@ -671,12 +687,9 @@
   });
 
   document.getElementById('fontBtn').addEventListener('click', function () {
+    if (view === 'read' && window.MUSHAF_PAGE) { window.MUSHAF_PAGE.sizeUp(); return; }
     prefs.font = ((prefs.font || 0) + 1) % 3;
     savePrefs();
-    if (view === 'read' && openSurah) {
-      var m = document.getElementById('mushaf');
-      if (m) m.className = 'mushaf f' + prefs.font;
-    }
   });
 
   document.getElementById('view').addEventListener('click', function (e) {
@@ -935,4 +948,5 @@
   document.querySelectorAll('[data-i]').forEach(function (el) { el.innerHTML = I(el.getAttribute('data-i')); });
   updatePlayBtn();
   render();
+  window.MU_REFRESH = function () { view = 'read'; render(); };
 })();
