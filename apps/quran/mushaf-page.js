@@ -204,7 +204,7 @@
       var need = curW + w + (curW > 0 ? space : 0);
       if (need > availWidth + 0.5) overflow = true;
       if (cur > tok.lastLine) { overflow = true; cur = tok.lastLine; }
-      lines[cur - 1].push({ type: tok.type, html: tok.type === 'word' ? tok.html : null, num: tok.num, w: w });
+      lines[cur - 1].push({ type: tok.type, html: tok.type === 'word' ? tok.html : null, num: tok.num, w: w, v: tok.verse });
       curW = need;
     }
     var used = 0;
@@ -212,8 +212,8 @@
     return { lines: lines, overflow: overflow, used: used };
   }
 
-  function fitPage(page) {
-    var host = document.getElementById('mushafPage');
+  function fitPage(page, hostId) {
+    var host = document.getElementById(hostId || 'mushafPage');
     if (!host) return null;
     var cs = getComputedStyle(host);
     var avail = (host.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)) * 0.995;
@@ -229,10 +229,10 @@
     return best;
   }
 
-  function paintPage(page) {
-    var host = document.getElementById('mushafPage');
+  function paintPage(page, hostId) {
+    var host = document.getElementById(hostId || 'mushafPage');
     if (!host) return;
-    var res = fitPage(page);
+    var res = fitPage(page, hostId);
     if (!res) return;
     var html = '';
     var nLines = (page <= 2 && res.used) ? Math.max(1, Math.min(15, res.used)) : 15;
@@ -244,8 +244,8 @@
         html += surahBand(ln[0].surah);
       } else {
         ln.forEach(function (t) {
-          if (t.type === 'num') html += '<span class="mnum"><i>' + arNum(t.num) + '</i></span>';
-          else if (t.type === 'word') html += '<span class="mw">' + t.html + '</span>';
+          if (t.type === 'num') html += '<span class="mnum" data-v="' + t.v + '"><i>' + arNum(t.num) + '</i></span>';
+          else if (t.type === 'word') html += '<span class="mw" data-v="' + t.v + '">' + t.html + '</span>';
           else if (t.type === 'header') html += surahBand(t.surah);
         });
       }
@@ -322,6 +322,23 @@
     savePrefs();
   }
 
+  /* صندوق صفحة مستقل — يُستخدم داخل قسم الاستماع */
+  function pageBox(page, id) {
+    return '<div class="mwrap mwrap-embed">' +
+      '<div class="mpage" id="' + id + '"></div>' +
+      hizbHTML(page) +
+      '</div>';
+  }
+  function highlightVerse(vi, hostId) {
+    var host = document.getElementById(hostId || 'mushafPage');
+    if (!host) return;
+    var old = host.querySelectorAll('.mv-cur');
+    for (var i = 0; i < old.length; i++) old[i].classList.remove('mv-cur');
+    if (vi == null) return;
+    var els = host.querySelectorAll('[data-v="' + vi + '"]');
+    for (var j = 0; j < els.length; j++) els[j].classList.add('mv-cur');
+  }
+
   window.MUSHAF_PAGE = {
     view: view,
     afterRender: afterRender,
@@ -329,6 +346,8 @@
     state: st,
     page: function () { return st.page; },
     paint: paintPage,
+    pageBox: pageBox,
+    highlightVerse: highlightVerse,
     findPageOfAyah: findPageOfAyah,
     surahOfPage: surahOfPage,
     juzOfPage: juzOfPage,

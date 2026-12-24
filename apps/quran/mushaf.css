@@ -178,3 +178,57 @@
 .mlegend span { display: flex; align-items: center; gap: 6px; }
 .mlegend i { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
 
+
+/* ===== قسم الاستماع: متابعة التلاوة ===== */
+.lf-cta { margin-bottom: 10px; }
+.lf { margin-bottom: 10px; }
+.lf-bar {
+  display: flex; align-items: center; gap: 8px;
+  background: #123028; border: 1px solid #2a4a40; border-radius: 14px;
+  padding: 8px 10px; margin-bottom: 8px;
+}
+.lf-btn {
+  flex: 0 0 auto; width: 38px; height: 38px; border-radius: 50%;
+  border: 1px solid #2f5548; background: #17392f; color: #e8e2d2;
+  font-size: 14px; line-height: 1; cursor: pointer;
+}
+.lf-main { width: 46px; height: 46px; background: #c9a24a; color: #10231d; border-color: #c9a24a; font-size: 16px; }
+.lf-now { flex: 1 1 auto; min-width: 0; text-align: center; color: #e8e2d2; font-size: 13px; }
+.lf-now small { display: block; color: #93a89f; font-size: 11px; margin-top: 2px; }
+.lf-chip {
+  flex: 0 0 auto; border: 1px solid #c9a24a; background: transparent; color: #e0c584;
+  border-radius: 999px; padding: 6px 10px; font-size: 12px; cursor: pointer;
+}
+.lf-close { flex: 0 0 auto; background: transparent; border: 0; color: #93a89f; font-size: 16px; cursor: pointer; }
+.lf-msg { color: #e0a5a5; font-size: 12px; text-align: center; min-height: 0; }
+.mwrap-embed { padding-top: 0; }
+
+/* تظليل الآية الحالية — خفيف جدًا، لا يمس الحروف ولا ألوان التجويد */
+.mv-cur {
+  background: rgba(201, 162, 74, 0.16);
+  border-radius: .22em;
+  box-shadow: 0 0 0 .06em rgba(201, 162, 74, 0.16);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+@media (prefers-color-scheme: dark) {
+  .mv-cur { background: rgba(201, 162, 74, 0.20); box-shadow: 0 0 0 .06em rgba(201, 162, 74, 0.20); }
+}
+
+/* ===== السبحة والتاريخ الهجري ===== */
+.tsb { text-align: center; padding: 6px 0 2px; }
+.tsb-dhikr { font-size: 20px; color: #e8e2d2; margin-bottom: 12px; line-height: 1.6; }
+.tsb-tap {
+  width: 190px; height: 190px; border-radius: 50%; margin: 0 auto 14px;
+  border: 2px solid #c9a24a; background: radial-gradient(circle at 50% 40%, #1d4438, #123028);
+  color: #f0e6cf; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+.tsb-tap:active { transform: scale(0.985); }
+.tsb-num { font-size: 56px; font-weight: 700; line-height: 1; }
+.tsb-sub { font-size: 12px; color: #93a89f; margin-top: 6px; }
+.tsb-row { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+.hij { text-align: center; padding: 4px 0 12px; }
+.hij b { font-size: 22px; color: #e8e2d2; display: block; margin-bottom: 4px; }
+.hij-row { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+.hij-row small { color: #93a89f; font-size: 12px; }

@@ -169,6 +169,8 @@
       '<button class="mrow" data-act="tafsir"><span>التفسير الميسر</span></button>' +
       '<button class="mrow" data-act="duas"><span>أدعية من القرآن الكريم</span></button>' +
       '<button class="mrow" data-act="adhkar"><span>الأذكار</span></button>' +
+      '<button class="mrow" data-act="tasbih"><span>السبحة</span></button>' +
+      '<button class="mrow" data-act="hijri"><span>التاريخ الهجري والمناسبات</span></button>' +
       '<button class="mrow" data-act="legend"><span>مفتاح ألوان التجويد</span></button>' +
       '<button class="mrow" data-act="surah-index"><span>فهرس السور</span></button>' +
       '<button class="mrow" data-act="font-plus"><span>تكبير خط المصحف</span></button>' +
@@ -193,6 +195,12 @@
 
   /* ---------- معالج الأحداث ---------- */
   function handle(act, el) {
+    if (act === 'tasbih') { open(window.EXTRAS.tasbihSheet()); return true; }
+    if (act === 'hijri') { open(window.EXTRAS.hijriSheet()); return true; }
+    if (act === 'tsb-tap') { window.EXTRAS.tap(); window.EXTRAS.refresh(); return true; }
+    if (act === 'tsb-target') { window.EXTRAS.cycleTarget(); open(window.EXTRAS.tasbihSheet()); return true; }
+    if (act === 'tsb-next') { window.EXTRAS.nextDhikr(); window.EXTRAS.refresh(); return true; }
+    if (act === 'tsb-reset') { window.EXTRAS.reset(); window.EXTRAS.refresh(); return true; }
     if (act === 'prev-page') { goPage(MP.page() - 1); return true; }
     if (act === 'next-page') { goPage(MP.page() + 1); return true; }
     if (act === 'go-page') { goPage(Number(el.dataset.p)); return true; }

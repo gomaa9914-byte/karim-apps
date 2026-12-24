@@ -13,6 +13,7 @@
   var CACHE = 'quran-audio-v1';
 
   var audio = new Audio();
+  window.APP_AUDIO = audio;
   audio.preload = 'none';
   audio.style.display = 'none';
   document.body.appendChild(audio);
@@ -39,6 +40,10 @@
   }
   function savePrefs() { try { localStorage.setItem(PREF, JSON.stringify(prefs)); } catch (e) {} }
 
+  try {
+    var _qr = new URLSearchParams(location.search).get('rec');
+    if (_qr) prefs.reciterId = Number(_qr);
+  } catch (e) {}
   function reciterObj() {
     for (var i = 0; i < RECITERS.length; i++) if (RECITERS[i].id === prefs.reciterId) return RECITERS[i];
     return RECITERS[0] || null;
@@ -234,6 +239,13 @@
       '<div class="grow"><div class="mini muted">القارئ</div><b style="font-size:14px">' + esc(r ? r.name : '') + '</b>' +
       '<div class="mini muted">' + esc(moshafLabel(m)) + '</div></div>' +
       '<button class="btn sm gold" data-act="pick-reciter">' + I('search') + ' تغيير</button></div></div>';
+    var lf = window.LISTEN_FOLLOW;
+    if (lf && lf.active()) return html + lf.panelHTML();
+    var ed = lf ? lf.editionFor(r) : null;
+    html += '<div class="card lf-cta"><div class="row between">' +
+      '<div class="grow"><b style="font-size:14px">تلاوة مع متابعة الصفحة</b>' +
+      '<div class="mini muted">' + (ed ? 'الصفحة تتحرك مع الآية اللي بتتقرا، والآية الحالية عليها تظليل خفيف.' : 'القارئ ده مش متاح آية بآية — اختر قارئاً آخر للمتابعة.') + '</div></div>' +
+      '<button class="btn sm gold" data-act="lf-start"' + (ed ? '' : ' disabled') + '>▶ ابدأ</button></div></div>';
     html += surahListHTML('listen');
     return html;
   }
@@ -654,6 +666,13 @@
     } else if (view === 'listen') {
       v.classList.remove('readmode');
       v.innerHTML = viewListen();
+      try {
+        if (!window.LISTEN_FOLLOW.active() && new URLSearchParams(location.search).get('lf') === '1') {
+          window.LISTEN_FOLLOW.start(reciterObj());
+          v.innerHTML = viewListen();
+        }
+      } catch (e) {}
+      if (window.LISTEN_FOLLOW && window.LISTEN_FOLLOW.active()) window.LISTEN_FOLLOW.mount();
       subLine.textContent = 'استماع · ' + (reciterObj() ? reciterObj().name : '');
     } else if (view === 'tasmee') {
       v.classList.remove('readmode');
@@ -715,6 +734,23 @@
     if (act === 'back-list') { openSurah = null; render(); return; }
     if (act === 'toggle-tafsir') { prefs.tafsir = !prefs.tafsir; savePrefs(); render(); return; }
     if (act === 'pick-reciter') { openSheet(pickerSheet('')); return; }
+    if (act === 'lf-start') {
+      if (window.APP_AUDIO) { try { window.APP_AUDIO.pause(); } catch (e) {} }
+      if (window.LISTEN_FOLLOW && window.LISTEN_FOLLOW.start(reciterObj())) { render(); }
+      else { render(); }
+      return;
+    }
+    if (act === 'lf-close') { window.LISTEN_FOLLOW.stop(); render(); return; }
+    if (act === 'lf-play') { window.LISTEN_FOLLOW.toggle(); return; }
+    if (act === 'lf-next') { window.LISTEN_FOLLOW.next(); return; }
+    if (act === 'lf-prev') { window.LISTEN_FOLLOW.prev(); return; }
+    if (act === 'lf-follow') {
+      var lfs = window.LISTEN_FOLLOW.state();
+      lfs.follow = true;
+      window.LISTEN_FOLLOW.jumpTo(lfs.vi);
+      window.LISTEN_FOLLOW.sync();
+      return;
+    }
     if (act === 'tasmee-here') {
       ts.surah = openSurah || 1; ts.ayah = 1; ts.result = null; ts.typed = ''; ts.revealed = true;
       view = 'tasmee'; openSurah = null; render(); return;
