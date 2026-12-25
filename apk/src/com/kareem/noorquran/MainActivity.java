@@ -1,0 +1,204 @@
+package com.kareem.noorquran;
+
+import android.app.Activity;
+import android.os.Bundle;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.webkit.WebChromeClient;
+import android.view.KeyEvent;
+
+import java.io.ByteArrayInputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.util.HashMap;
+import java.util.Map;
+
+public class MainActivity extends Activity {
+    static final String HOST = "app.local";
+    static final String BASE = "https://gomaa9914-byte.github.io/karim-apps/";
+    static final String ENTRY = "apps/quran/index.html";
+    static final String[] FILES = {
+        "apps/quran/index.html", "apps/quran/app.js", "apps/quran/data.js",
+        "apps/quran/prayer.js", "apps/quran/reciters.js", "apps/quran/tafsir.js",
+        "apps/quran/mushaf-page.js", "apps/quran/mushaf-ui.js", "apps/quran/mushaf.css",
+        "apps/quran/quran-data.js", "apps/quran/adhkar.js", "apps/quran/duas.js",
+        "apps/quran/extras.js", "apps/quran/listen-follow.js", "apps/quran/icons.js",
+        "apps/quran/fonts/UthmanicHafs.woff2",
+        "assets/css/app.css", "assets/css/shell.css",
+        "assets/js/icons.js", "assets/js/shell.js"
+    };
+
+    private WebView web;
+    private File root;          // current webroot (assets fallback)
+    private File filesDirWeb;   // updated copy in app storage
+
+    @Override
+    protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        filesDirWeb = new File(getFilesDir(), "web");
+        root = filesDirWeb;
+
+        web = new WebView(this);
+        WebSettings s = web.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setDatabaseEnabled(true);
+        s.setMediaPlaybackRequiresUserGesture(false);
+        s.setCacheMode(WebSettings.LOAD_DEFAULT);
+        s.setAllowFileAccess(false);
+        s.setAllowContentAccess(false);
+        s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest req) {
+                if (req == null || req.getUrl() == null) return null;
+                if (!HOST.equals(req.getUrl().getHost())) return null;
+                String path = req.getUrl().getPath();
+                if (path == null || path.equals("/")) path = "/" + ENTRY;
+                if (path.startsWith("/")) path = path.substring(1);
+                return serve(path);
+            }
+        });
+        web.setWebChromeClient(new WebChromeClient());
+        web.loadUrl("https://" + HOST + "/" + ENTRY);
+        setContentView(web);
+
+        new Thread(new Runnable() { public void run() { checkForUpdate(); } }).start();
+    }
+
+    private WebResourceResponse serve(String path) {
+        try {
+            File f = new File(filesDirWeb, path);
+            if (f.exists() && f.isFile()) {
+                return new WebResourceResponse(mime(path), "utf-8", new FileInputStream(f));
+            }
+            InputStream in = getAssets().open(path);
+            return new WebResourceResponse(mime(path), "utf-8", in);
+        } catch (Exception e) {
+            try {
+                return new WebResourceResponse("text/plain", "utf-8",
+                        new ByteArrayInputStream("not found".getBytes("UTF-8")));
+            } catch (Exception e2) { return null; }
+        }
+    }
+
+    private String mime(String p) {
+        if (p.endsWith(".html")) return "text/html";
+        if (p.endsWith(".js")) return "application/javascript";
+        if (p.endsWith(".css")) return "text/css";
+        if (p.endsWith(".woff2")) return "font/woff2";
+        if (p.endsWith(".json")) return "application/json";
+        if (p.endsWith(".png")) return "image/png";
+        if (p.endsWith(".svg")) return "image/svg+xml";
+        return "application/octet-stream";
+    }
+
+    private String readVersion(String s) {
+        if (s == null) return null;
+        int i = s.indexOf("VERSION");
+        if (i < 0) return null;
+        int q1 = s.indexOf('\'', i);
+        if (q1 < 0) return null;
+        int q2 = s.indexOf('\'', q1 + 1);
+        if (q2 < 0) return null;
+        return s.substring(q1 + 1, q2);
+    }
+
+    private String bundledVersion() {
+        try {
+            InputStream in = getAssets().open("version.txt");
+            byte[] buf = new byte[128];
+            int n = in.read(buf);
+            in.close();
+            return n > 0 ? new String(buf, 0, n).trim() : null;
+        } catch (Exception e) { return null; }
+    }
+
+    private String currentVersion() {
+        File v = new File(filesDirWeb, "version.txt");
+        if (v.exists()) {
+            try {
+                FileInputStream in = new FileInputStream(v);
+                byte[] buf = new byte[128];
+                int n = in.read(buf);
+                in.close();
+                return n > 0 ? new String(buf, 0, n).trim() : bundledVersion();
+            } catch (Exception e) { }
+        }
+        return bundledVersion();
+    }
+
+    private String get(String url) throws Exception {
+        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+        c.setConnectTimeout(8000);
+        c.setReadTimeout(15000);
+        c.setRequestProperty("User-Agent", "NoorQuran-Android");
+        InputStream in = c.getInputStream();
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        byte[] buf = new byte[8192];
+        int n;
+        while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+        in.close();
+        return new String(out.toByteArray(), "UTF-8");
+    }
+
+    private void download(String path, File dest) throws Exception {
+        HttpURLConnection c = (HttpURLConnection) new URL(BASE + path).openConnection();
+        c.setConnectTimeout(8000);
+        c.setReadTimeout(30000);
+        c.setRequestProperty("User-Agent", "NoorQuran-Android");
+        InputStream in = c.getInputStream();
+        dest.getParentFile().mkdirs();
+        FileOutputStream out = new FileOutputStream(dest);
+        byte[] buf = new byte[16384];
+        int n;
+        while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+        out.close();
+        in.close();
+    }
+
+    /* يجيب نسخة أحدث في الخلفية، وبتتستخدم أول ما التطبيق يفتح تاني */
+    private void checkForUpdate() {
+        try {
+            String sw = get(BASE + "sw.js");
+            String remote = readVersion(sw);
+            if (remote == null || remote.equals(currentVersion())) return;
+
+            File tmp = new File(getFilesDir(), "web_new");
+            deleteTree(tmp);
+            for (String p : FILES) download(p, new File(tmp, p));
+            FileOutputStream v = new FileOutputStream(new File(tmp, "version.txt"));
+            v.write(remote.getBytes("UTF-8"));
+            v.close();
+
+            deleteTree(filesDirWeb);
+            tmp.renameTo(filesDirWeb);
+        } catch (Exception e) {
+            // من غير نت أو حصل خطأ: نكمل بالنسخة اللي عندنا
+        }
+    }
+
+    private void deleteTree(File f) {
+        if (f == null || !f.exists()) return;
+        File[] kids = f.listFiles();
+        if (kids != null) for (File k : kids) deleteTree(k);
+        f.delete();
+    }
+
+    @Override
+    public boolean onKeyDown(int keyCode, KeyEvent event) {
+        if (keyCode == KeyEvent.KEYCODE_BACK && web != null && web.canGoBack()) {
+            web.goBack();
+            return true;
+        }
+        return super.onKeyDown(keyCode, event);
+    }
+}
