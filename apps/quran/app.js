@@ -124,9 +124,16 @@
       '<b>الخط:</b> KFGQPC Uthmanic Hafs (الإصدار 18) — مجمع الملك فهد لطباعة المصحف الشريف، رخصة المستخدم النهائي للخط: الاستخدام والنسخ والتوزيع مجاناً مع منع التعديل أو البيع، والخط مضمّن كما هو.<br><br>' +
       '<b>ألوان التجويد:</b> محسوبة بقواعد التجويد على النص العثماني بمكتبة quranic-phonemizer (رخصة MIT)، والمفتاح في التطبيق يشرح كل لون.<br><br>' +
       '<b>أرقام الأجزاء والأحزاب:</b> تحقّق مقابل quran-meta (رخصة MIT).<br><br>' +
-      '<b>التلاوات:</b> mp3quran.net — ' +
+      '<b>التلاوات (مشغل السورة):</b> mp3quran.net — ' +
       '<a href="https://www.mp3quran.net/privacy-en.html" target="_blank" rel="noopener" style="color:#ffd875">شروط الموقع</a><br>' +
       'الصوت بيتحمل سورة سورة، فمش كله جوه التطبيق.<br><br>' +
+      '<b>التلاوة آية بآية (قسم الاستماع مع المتابعة):</b> Al Quran Cloud CDN — ' +
+      '<a href="https://cdn.islamic.network" target="_blank" rel="noopener" style="color:#ffd875">cdn.islamic.network</a><br>' +
+      'شروط الخدمة (آخر تحديث 13 نوفمبر 2026): «You may stream, embed and download the recitations for personal and educational use. If you put them in a commercial product, the reciters may ask you to remove them.» ' +
+      'وحقوق التلاوات تبقى لأصحابها من القراء، واسم القارئ ظاهر في المشغل وفي كل شاشة استماع. ' +
+      'التطبيق مجاني وغير تجاري، والصوت بيتحمّل وقت التشغيل فقط — مفيش أي ملف صوت مضمّن جوه التطبيق ولا في نسخة الأندرويد، ' +
+      'والملفات بتتخزن مؤقتاً على الجهاز زي ما الخدمة بتطلب. ' +
+      '<a href="https://alquran.cloud/terms-and-conditions" target="_blank" rel="noopener" style="color:#ffd875">نص الشروط كامل</a><br><br>' +
       '<b>التفسير:</b> ' + esc((window.TAFSIR || {}).name || 'التفسير الميسر') + ' — ' + esc((window.TAFSIR || {}).publisher || 'مجمع الملك فهد لطباعة المصحف الشريف') + '<br>' +
       'الإصدار: ' + esc((window.TAFSIR || {}).version || '') + ' · المصدر: ' +
       '<a href="https://quranenc.com/ar/browse/arabic_moyassar" target="_blank" rel="noopener" style="color:#ffd875">QuranEnc.com</a><br>' +
