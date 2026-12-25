@@ -674,8 +674,10 @@
       v.classList.remove('readmode');
       v.innerHTML = viewListen();
       try {
-        if (!window.LISTEN_FOLLOW.active() && new URLSearchParams(location.search).get('lf') === '1') {
+        var _sp = new URLSearchParams(location.search);
+        if (!window.LISTEN_FOLLOW.active() && _sp.get('lf') === '1') {
           window.LISTEN_FOLLOW.start(reciterObj());
+          if (_sp.get('lfj')) window.LISTEN_FOLLOW.jumpTo(Number(_sp.get('lfj')));
           v.innerHTML = viewListen();
         }
       } catch (e) {}

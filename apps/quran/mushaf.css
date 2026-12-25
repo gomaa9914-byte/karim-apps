@@ -239,3 +239,6 @@
   .mpage { max-width: 560px; margin: 0 auto; }
   .mtools, .mnav, .mphead { max-width: 620px; margin-left: auto; margin-right: auto; }
 }
+
+/* صفحة الاستماع: تشيل شريط المتابعة من ارتفاع الصفحة */
+.lf .mpage, .mwrap-embed .mpage { height: calc(100dvh - 345px); min-height: 320px; }
