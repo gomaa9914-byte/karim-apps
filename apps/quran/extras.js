@@ -136,11 +136,109 @@
     return html;
   }
 
+
+  /* ---------- نسخة احتياطية للعلامات والإعدادات ---------- */
+  function backupPayload() {
+    var st = (window.MUSHAF_PAGE || {}).state || {};
+    return {
+      app: 'noor-quran',
+      v: 1,
+      at: new Date().toISOString(),
+      bookmarks: (st.bookmarks || []).slice(),
+      page: st.page || 1,
+      size: typeof st.size === 'number' ? st.size : 2,
+      tasbih: { count: ts.count, total: ts.total, target: ts.target, dhikr: ts.dhikr }
+    };
+  }
+
+  function backupText() { return JSON.stringify(backupPayload(), null, 1); }
+
+  function restore(text) {
+    var o;
+    try { o = JSON.parse(text); } catch (e) { return { ok: false, msg: 'النص مش نسخة صالحة' }; }
+    if (!o || typeof o !== 'object') return { ok: false, msg: 'النص مش نسخة صالحة' };
+    var st = (window.MUSHAF_PAGE || {}).state;
+    if (!st) return { ok: false, msg: 'المصحف لسه بيتحمّل، جرّب تاني' };
+    var added = 0;
+    if (Array.isArray(o.bookmarks)) {
+      st.bookmarks = st.bookmarks || [];
+      o.bookmarks.forEach(function (p) {
+        p = Number(p);
+        if (p >= 1 && p <= 604 && st.bookmarks.indexOf(p) === -1) { st.bookmarks.push(p); added++; }
+      });
+      st.bookmarks.sort(function (a, b) { return a - b; });
+    }
+    if (o.tasbih && typeof o.tasbih === 'object') {
+      ['count', 'total', 'target', 'dhikr'].forEach(function (k) {
+        if (typeof o.tasbih[k] === 'number') ts[k] = o.tasbih[k];
+      });
+      tsSave();
+    }
+    try {
+      localStorage.setItem('quran.page.v1', JSON.stringify({ page: st.page, size: st.size, bookmarks: st.bookmarks }));
+    } catch (e) {}
+    return { ok: true, msg: added ? ('اتضافت ' + added + ' علامة') : 'مفيش علامات جديدة — كلها موجودة' };
+  }
+
+  function backupSheet() {
+    var txt = backupText();
+    var n = ((window.MUSHAF_PAGE || {}).state || {}).bookmarks || [];
+    return '<h3>نسخة احتياطية للعلامات</h3>' +
+      '<div class="mini muted" style="margin-bottom:8px">علاماتك: ' + n.length + ' — انسخ النص ده واحفظه، وبعد ما تعيد تثبيت التطبيق الصقه تحت واستورد.</div>' +
+      '<textarea id="bmOut" class="bm-ta" readonly>' + txt.replace(/</g, '&lt;') + '</textarea>' +
+      '<div class="tsb-row" style="margin:8px 0 14px">' +
+        '<button class="btn sm gold" data-act="bm-copy">نسخ</button>' +
+        '<button class="btn sm ghost" data-act="bm-share">مشاركة</button>' +
+      '</div>' +
+      '<div class="mini muted" style="margin-bottom:6px">استيراد نسخة:</div>' +
+      '<textarea id="bmIn" class="bm-ta" placeholder="الصق النسخة هنا"></textarea>' +
+      '<div class="tsb-row" style="margin-top:8px">' +
+        '<button class="btn sm gold" data-act="bm-import">استيراد</button>' +
+      '</div>' +
+      '<div class="mini muted" id="bmMsg" style="margin-top:8px;text-align:center"></div>';
+  }
+
+  function copyBackup() {
+    var t = backupText();
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(t);
+        return 'اتنسخ — الصقه في أي مكان تحبه';
+      }
+    } catch (e) {}
+    var ta = document.getElementById('bmOut');
+    if (ta) { ta.focus(); ta.select(); try { document.execCommand('copy'); return 'اتنسخ'; } catch (e) {} }
+    return 'حدد النص وانسخه يدويًا';
+  }
+
+  function shareBackup() {
+    var t = backupText();
+    if (navigator.share) {
+      navigator.share({ title: 'نسخة احتياطية — نور القرآن', text: t }).catch(function () {});
+      return 'اتفتح اختيار المشاركة';
+    }
+    return copyBackup();
+  }
+
+  function importFromSheet() {
+    var ta = document.getElementById('bmIn');
+    var msg = document.getElementById('bmMsg');
+    if (!ta) return;
+    var r = restore(ta.value || '');
+    if (msg) msg.textContent = r.msg;
+    if (r.ok && window.MU_REFRESH) setTimeout(function () { window.MU_REFRESH(); }, 600);
+  }
+
   window.EXTRAS = {
     hijri: hijri,
     upcoming: upcoming,
     tasbihSheet: tasbihSheet,
     hijriSheet: hijriSheet,
+    backupSheet: backupSheet,
+    copyBackup: copyBackup,
+    shareBackup: shareBackup,
+    importFromSheet: importFromSheet,
+    restore: restore,
     tap: tap,
     state: function () { return ts; },
     save: tsSave,

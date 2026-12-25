@@ -142,10 +142,12 @@
         tokens.push({ type: 'header', surah: s, line: hline, ayah: null });
       }
       var ws = verseWords(vi);
+      var ls2 = ls, le2 = le;
+      if (n === 0 && a === 1 && s > 1 && ls > 2) { ls2 = ls - 1; le2 = Math.max(ls2, le - 1); }
       for (var w = 0; w < ws.length; w++) {
-        tokens.push({ type: 'word', html: ws[w], verse: vi, surah: s, ayah: a, line: ls, lastLine: le, first: w === 0 });
+        tokens.push({ type: 'word', html: ws[w], verse: vi, surah: s, ayah: a, line: ls2, lastLine: le2, first: w === 0 });
       }
-      tokens.push({ type: 'num', num: a, verse: vi, surah: s, ayah: a, line: le, lastLine: le });
+      tokens.push({ type: 'num', num: a, verse: vi, surah: s, ayah: a, line: le2, lastLine: le2 });
     }
     return tokens;
   }
