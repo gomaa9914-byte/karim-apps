@@ -359,7 +359,7 @@
     var used = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
     for (var i = 0; i < view.children.length; i++) {
       var el = view.children[i];
-      if (el.id === 'rstage' || el.offsetParent === null) continue;
+      if (el.id === 'rstage' || el.id === 'rmore' || el.offsetParent === null) continue;
       var s = getComputedStyle(el);
       used += el.offsetHeight + (parseFloat(s.marginTop) || 0) + (parseFloat(s.marginBottom) || 0);
     }
