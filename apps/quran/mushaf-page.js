@@ -488,7 +488,8 @@
       if (isFocus()) { setFocus(false); return; }
       var stage = document.getElementById('rstage');
       var mid = stage ? stage.getBoundingClientRect().width / 2 : 0;
-      turn(t.clientX > (stage ? stage.getBoundingClientRect().left + mid : mid) ? 1 : -1);
+      // صفحة المصحف بتتقلب من الشمال لليمين: شمال = اللي بعدها، يمين = اللي قبلها
+      turn(t.clientX < (stage ? stage.getBoundingClientRect().left + mid : mid) ? 1 : -1);
     }
   }
   /* لو الجهاز ما بعتش لمس (ماوس/قلم) الدوسة بتتحسب من الكليك */
@@ -498,7 +499,7 @@
     var stage = document.getElementById('rstage');
     if (!stage) return;
     var rc = stage.getBoundingClientRect();
-    turn(e.clientX > rc.left + rc.width / 2 ? 1 : -1);
+    turn(e.clientX < rc.left + rc.width / 2 ? 1 : -1);
   }
   function bindStage() {
     var stage = document.getElementById('rstage');
