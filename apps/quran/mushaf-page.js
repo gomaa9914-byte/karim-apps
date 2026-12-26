@@ -367,7 +367,7 @@
     var avail = Math.max(240, view.clientHeight - used - 2);
     if (stage) stage.style.height = Math.round(avail) + 'px';
     // ما نمدش الصفحة أكتر من نسبة صفحة المصحف، عشان تباعد السطور ما يوسعش
-    var maxH = Math.round(host.clientWidth * 1.58);
+    var maxH = Math.round(host.clientWidth * (document.body.classList.contains('focus') ? 1.95 : 1.58));
     host.style.height = Math.max(240, Math.round(Math.min(avail, maxH))) + 'px';
   }
 

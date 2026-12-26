@@ -998,6 +998,14 @@
   updatePlayBtn();
   render();
   window.MU_REFRESH = function () { view = 'read'; render(); };
+  window.addEventListener('resize', function () {
+    if (view === 'read' && window.MUSHAF_PAGE && window.MUSHAF_PAGE.resize) window.MUSHAF_PAGE.resize();
+  });
+  window.addEventListener('orientationchange', function () {
+    setTimeout(function () {
+      if (view === 'read' && window.MUSHAF_PAGE && window.MUSHAF_PAGE.resize) window.MUSHAF_PAGE.resize();
+    }, 220);
+  });
   window.APP_SET_TASMEE_SURAH = function (n) {
     ts.surah = Math.max(1, Math.min(114, Number(n) || 1));
     ts.ayah = 1; ts.result = null; ts.typed = ''; ts.revealed = true;

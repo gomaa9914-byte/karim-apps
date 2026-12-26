@@ -286,6 +286,8 @@
       goPage(Q.m[vi][2]);
       return true;
     }
+    if (act === 'focus-on') { MP.setFocus(true); return true; }
+    if (act === 'focus-off') { MP.setFocus(false); return true; }
     if (act === 'go-surah') { goSurah(Number(el.dataset.s)); return true; }
     if (act === 'search') { open(searchSheet('')); var i = document.getElementById('mq'); if (i) { i.focus(); } return true; }
     if (act === 'bookmark') {
