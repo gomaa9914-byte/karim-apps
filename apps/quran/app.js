@@ -303,7 +303,9 @@
     var ayahs = ayahsOf(ts.surah);
     if (ts.ayah > ayahs.length) ts.ayah = 1;
     var text = ayahs[ts.ayah - 1] || '';
-    var html = '<div class="card"><div class="ts-head">' +
+    var html = '<div class="card">' +
+      (window.MUSHAF_PAGE && window.MUSHAF_PAGE.searchHTML ? window.MUSHAF_PAGE.searchHTML() : '') +
+      '<div class="ts-head">' +
       '<select id="tsSurah">' + SURAHS.map(function (s) {
         return '<option value="' + s.n + '"' + (s.n === ts.surah ? ' selected' : '') + '>' + esc(s.ar) + '</option>';
       }).join('') + '</select>' +
@@ -753,6 +755,8 @@
     if (act === 'lf-play') { window.LISTEN_FOLLOW.toggle(); return; }
     if (act === 'lf-next') { window.LISTEN_FOLLOW.next(); return; }
     if (act === 'lf-prev') { window.LISTEN_FOLLOW.prev(); return; }
+    if (act === 'lf-page-prev') { window.LISTEN_FOLLOW.pageBy(-1); return; }
+    if (act === 'lf-page-next') { window.LISTEN_FOLLOW.pageBy(1); return; }
     if (act === 'lf-follow') {
       var lfs = window.LISTEN_FOLLOW.state();
       lfs.follow = true;
@@ -994,4 +998,10 @@
   updatePlayBtn();
   render();
   window.MU_REFRESH = function () { view = 'read'; render(); };
+  window.APP_SET_TASMEE_SURAH = function (n) {
+    ts.surah = Math.max(1, Math.min(114, Number(n) || 1));
+    ts.ayah = 1; ts.result = null; ts.typed = ''; ts.revealed = true;
+    view = 'tasmee';
+    render();
+  };
 })();

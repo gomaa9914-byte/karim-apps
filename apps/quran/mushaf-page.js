@@ -97,6 +97,11 @@
   function hizbOfPage(page) { return Math.ceil(rubOfPage(page) / 4); }
   function quarterOfPage(page) { return ((rubOfPage(page) - 1) % 4) + 1; }
 
+  function surahStartPage(s) {
+    for (var i = 0; i < Q.m.length; i++) if (Q.m[i][0] === s) return Q.m[i][2];
+    return 1;
+  }
+
   function findPageOfAyah(s, a) {
     for (var k = 0; k < Q.m.length; k++) if (Q.m[k][0] === s && Q.m[k][1] === a) return Q.m[k][2];
     return 1;
@@ -300,18 +305,30 @@
     return '<button class="mtool" data-act="' + act + '"><span class="mtool-ic">' + (window.I ? window.I(icon) : '') + '</span><span>' + label + '</span></button>';
   }
 
+  /* خانة البحث عن سورة — تُستخدم في القراءة والاستماع والتسميع */
+  function searchHTML() {
+    return '<div class="msearch">' +
+      '<div class="msq-wrap">' +
+        '<input class="msq-in" id="msq" type="search" inputmode="search" autocomplete="off" ' +
+          'placeholder="ابحث عن سورة بالاسم أو الرقم" aria-label="بحث عن سورة">' +
+        '<div class="msq-list" id="msqList" hidden></div>' +
+      '</div>' +
+    '</div>';
+  }
+
   function view() {
     var page = st.page;
-    return headerHTML(page) +
+    return searchHTML() +
+      headerHTML(page) +
       '<div class="mwrap">' +
         '<div class="mpage" id="mushafPage"></div>' +
         hizbHTML(page) +
       '</div>' +
       '<div class="mlegend-mini" data-act="legend">مفتاح ألوان التجويد</div>' +
       toolbarHTML() +
-      '<div class="mnav">' +
+      '<div class="mnav mnav-sticky">' +
         '<button class="btn sm ghost" data-act="prev-page">السابقة</button>' +
-        '<button class="btn sm ghost" data-act="surah-index">السور</button>' +
+        '<span class="mpg">صفحة <b>' + arNum(page) + '</b> / ' + arNum(604) + '</span>' +
         '<button class="btn sm ghost" data-act="next-page">التالية</button>' +
       '</div>' +
       '<div class="credit"><button class="credit-btn" data-act="about"><span>Developed by Kareem Gomaa</span></button></div>';
@@ -343,6 +360,7 @@
 
   window.MUSHAF_PAGE = {
     view: view,
+    searchHTML: searchHTML,
     afterRender: afterRender,
     go: go,
     state: st,

@@ -121,7 +121,7 @@
   function next() {
     if (st.vi >= Q.m.length - 1) { stop(); sync(); return; }
     st.vi++;
-    st.page = pageOfVerse(st.vi);
+    if (st.follow) st.page = pageOfVerse(st.vi);
     play();
     sync();
   }
@@ -129,8 +129,23 @@
   function prev() {
     if (st.vi <= 0) return;
     st.vi--;
-    st.page = pageOfVerse(st.vi);
+    if (st.follow) st.page = pageOfVerse(st.vi);
     play();
+    sync();
+  }
+
+  /* قلب الصفحة بالإيد أثناء التلاوة: يوقف المتابعة عشان الصفحة تثبت مكانها،
+     وزرار «متابعة التلاوة» يرجعها للآية اللي بتتقرا */
+  function pageBy(d) {
+    if (!st.on) return;
+    st.follow = false;
+    st.page = Math.max(1, Math.min(604, st.page + (Number(d) || 0)));
+    var host = document.getElementById('lfPage');
+    if (host) {
+      MP.paint(st.page, 'lfPage');
+      host.dataset.page = st.page;
+      MP.highlightVerse(null, 'lfPage');
+    }
     sync();
   }
 
@@ -163,6 +178,8 @@
     if (chip) chip.hidden = st.follow;
     var pg = document.getElementById('lfPageNo');
     if (pg) pg.textContent = MP.arNum(st.page);
+    var pg2 = document.getElementById('lfPg2');
+    if (pg2) pg2.textContent = MP.arNum(st.page);
   }
 
   /* يُنادى من صفحة الاستماع بعد الرسم */
@@ -192,7 +209,14 @@
   }
 
   function panelHTML() {
-    return '<div class="lf">' + barHTML() + MP.pageBox(st.page, 'lfPage') + '</div>';
+    return '<div class="lf">' + barHTML() +
+      MP.pageBox(st.page, 'lfPage') +
+      '<div class="mnav lf-pnav">' +
+        '<button class="btn sm ghost" data-act="lf-page-prev">السابقة</button>' +
+        '<span class="mpg">صفحة <b id="lfPg2">' + MP.arNum(st.page) + '</b> / ' + MP.arNum(604) + '</span>' +
+        '<button class="btn sm ghost" data-act="lf-page-next">التالية</button>' +
+      '</div>' +
+      '</div>';
   }
 
   window.LISTEN_FOLLOW = {
@@ -201,6 +225,7 @@
     toggle: toggle,
     next: next,
     prev: prev,
+    pageBy: pageBy,
     jumpTo: jumpTo,
     mount: mount,
     sync: sync,

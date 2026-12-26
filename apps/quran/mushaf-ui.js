@@ -84,6 +84,78 @@
     return h;
   }
 
+  /* ---------- بحث السور: بالاسم أو بالرقم ---------- */
+  function normName(s) {
+    return String(s || '')
+      .replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640\u08F0-\u08FF]/g, '')
+      .replace(/[\u0623\u0625\u0622\u0671]/g, '\u0627').replace(/\u0649/g, '\u064A').replace(/\u0629/g, '\u0647')
+      .replace(/\u0624/g, '\u0648').replace(/\u0626/g, '\u064A')
+      .replace(/\s+/g, ' ').trim().toLowerCase();
+  }
+  function latinDigits(s) {
+    return String(s || '').replace(/[\u0660-\u0669]/g, function (d) { return String('\u0660\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669'.indexOf(d)); });
+  }
+  function surahMatches(q) {
+    var raw = String(q || '').trim();
+    if (!raw) return [];
+    var lat = latinDigits(raw);
+    if (/^\d+$/.test(lat)) {
+      var n = parseInt(lat, 10);
+      return SURAHS.filter(function (s) { return s.n === n; });
+    }
+    var nq = normName(raw);
+    if (!nq) return [];
+    var scored = [];
+    SURAHS.forEach(function (s) {
+      var a = normName(s.ar), a2 = a.replace(/^\u0627\u0644/, ''), b = normName(s.en || '');
+      var rank = -1;
+      if (a === nq || a2 === nq) rank = 0;
+      else if (a.indexOf(nq) === 0 || a2.indexOf(nq) === 0) rank = 1;
+      else if (a.indexOf(nq) !== -1 || a2.indexOf(nq) !== -1) rank = 2;
+      else if (b && b.indexOf(nq) !== -1) rank = 3;
+      if (rank >= 0) scored.push({ s: s, r: rank });
+    });
+    scored.sort(function (x, y) { return x.r - y.r || x.s.n - y.s.n; });
+    return scored.slice(0, 10).map(function (x) { return x.s; });
+  }
+  function renderMsqList(q) {
+    var box = document.getElementById('msqList');
+    if (!box) return;
+    if (!String(q || '').trim()) { box.hidden = true; box.innerHTML = ''; return; }
+    var list = surahMatches(q);
+    if (!list.length) {
+      box.innerHTML = '<div class="msq-none">مفيش سورة بالاسم أو الرقم ده</div>';
+      box.hidden = false;
+      return;
+    }
+    box.innerHTML = list.map(function (s) {
+      return '<button class="msq-row" data-act="go-surah" data-s="' + s.n + '"><b>' + esc(s.ar) + '</b>' +
+        '<span>صفحة ' + arNum(surahStartPage(s.n)) + '</span></button>';
+    }).join('');
+    box.hidden = false;
+  }
+  function hideMsqList() {
+    var box = document.getElementById('msqList');
+    if (box) { box.hidden = true; box.innerHTML = ''; }
+  }
+  function goSurah(n) {
+    n = Number(n) || 0;
+    if (!n) return;
+    var lf = window.LISTEN_FOLLOW;
+    if (lf && lf.active() && document.getElementById('lfPage')) {
+      for (var i = 0; i < Q.m.length; i++) if (Q.m[i][0] === n) { lf.jumpTo(i); break; }
+      hideMsqList();
+      return;
+    }
+    if (document.getElementById('tsSurah') && window.APP_SET_TASMEE_SURAH) {
+      window.APP_SET_TASMEE_SURAH(n);
+      hideMsqList();
+      return;
+    }
+    hideMsqList();
+    goPage(surahStartPage(n));
+  }
+
   /* ---------- العلامات ---------- */
   function bookmarkSheet() {
     var bms = MP.state.bookmarks;
@@ -214,6 +286,7 @@
       goPage(Q.m[vi][2]);
       return true;
     }
+    if (act === 'go-surah') { goSurah(Number(el.dataset.s)); return true; }
     if (act === 'search') { open(searchSheet('')); var i = document.getElementById('mq'); if (i) { i.focus(); } return true; }
     if (act === 'bookmark') {
       var p = MP.page();
@@ -255,14 +328,26 @@
   }
 
   document.addEventListener('click', function (e) {
+    if (!(e.target && e.target.closest && e.target.closest('.msearch'))) hideMsqList();
     var el = e.target.closest('[data-act]');
     if (!el) return;
     var act = el.dataset.act;
     if (handle(act, el)) { e.preventDefault(); e.stopPropagation(); }
   }, true);
 
+  document.addEventListener('keydown', function (e) {
+    if (!e.target || e.target.id !== 'msq') return;
+    if (e.key === 'Enter') {
+      var first = document.querySelector('#msqList .msq-row');
+      if (first) { e.preventDefault(); first.click(); }
+    } else if (e.key === 'Escape') {
+      hideMsqList();
+    }
+  });
+
   // إعادة رسم ورقة البحث عند الكتابة
   document.addEventListener('input', function (e) {
+    if (e.target && e.target.id === 'msq') { renderMsqList(e.target.value); return; }
     if (e.target && e.target.id === 'mq') {
       var v = e.target.value;
       sheet.innerHTML = searchSheet(v);
