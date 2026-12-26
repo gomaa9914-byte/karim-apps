@@ -364,6 +364,9 @@
       used += el.offsetHeight + (parseFloat(s.marginTop) || 0) + (parseFloat(s.marginBottom) || 0);
     }
     var h = view.clientHeight - used - 2;
+    // ما نمدش الصفحة أكتر من نسبة صفحة المصحف، عشان تباعد السطور ما يوسعش
+    var maxH = Math.round(host.clientWidth * 1.58);
+    if (h > maxH) h = maxH;
     host.style.height = Math.max(240, Math.round(h)) + 'px';
   }
 

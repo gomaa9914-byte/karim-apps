@@ -209,8 +209,9 @@
 .msq-row span { font-size: 11.5px; color: #9fc4bb; white-space: nowrap; }
 .msq-none { padding: 9px 10px; font-size: 12px; color: #9fc4bb; }
 
-.rstage { position: relative; overflow: hidden; touch-action: pan-y; }
-.rstage .mpage { will-change: transform; }
+.rstage { position: relative; overflow: hidden; touch-action: pan-y;
+  display: flex; align-items: center; justify-content: center; }
+.rstage .mpage { will-change: transform; flex: 1 1 auto; min-width: 0; }
 
 .pbar {
   display: flex; align-items: center; gap: 8px; margin: 6px 0 2px;
@@ -226,7 +227,7 @@
 body.focus .hdr, body.focus .seg, body.focus .rchrome,
 body.focus .pbar, body.focus #rmore { display: none !important; }
 body.focus #view.readmode { padding: 0; }
-body.focus .rstage { overflow: hidden; }
+body.focus .rstage { overflow: hidden; background: #fdf8ec; }
 body.focus .mpage {
   border-radius: 0; box-shadow: none; padding: 3px 2px;
 }
