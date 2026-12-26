@@ -354,6 +354,7 @@
   function sizePage() {
     var view = document.getElementById('view');
     var host = document.getElementById('mushafPage');
+    var stage = document.getElementById('rstage');
     if (!view || !host) return;
     var cs = getComputedStyle(view);
     var used = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
@@ -363,11 +364,11 @@
       var s = getComputedStyle(el);
       used += el.offsetHeight + (parseFloat(s.marginTop) || 0) + (parseFloat(s.marginBottom) || 0);
     }
-    var h = view.clientHeight - used - 2;
+    var avail = Math.max(240, view.clientHeight - used - 2);
+    if (stage) stage.style.height = Math.round(avail) + 'px';
     // ما نمدش الصفحة أكتر من نسبة صفحة المصحف، عشان تباعد السطور ما يوسعش
     var maxH = Math.round(host.clientWidth * 1.58);
-    if (h > maxH) h = maxH;
-    host.style.height = Math.max(240, Math.round(h)) + 'px';
+    host.style.height = Math.max(240, Math.round(Math.min(avail, maxH))) + 'px';
   }
 
   function afterRender() { sizePage(); paintPage(st.page); applyZoom(); bindStage(); }
