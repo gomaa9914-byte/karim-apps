@@ -232,15 +232,15 @@
     var factor = [0.88, 0.94, 1, 1.07, 1.14][st.size];
     if (factor == null) factor = 1;
     var cap = Math.floor((rowH / 1.06) * factor);
-    var best = null, fallback = null;
-    for (var sz = Math.min(cap, 64); sz >= 11; sz--) {
-      var r = layoutPage(page, sz, avail);
-      if (r.overflow) continue;
-      r.size = sz;
-      if (!fallback) fallback = r;
-      if (!r.drift) { best = r; break; }
+    // بحث ثنائي على أكبر حجم مش بيطلع بره السطور المطبوعة
+    var best = null;
+    var lo = 11, hi = Math.min(cap, 64);
+    while (lo <= hi) {
+      var mid = (lo + hi) >> 1;
+      var r = layoutPage(page, mid, avail);
+      if (r.overflow) { hi = mid - 1; }
+      else { r.size = mid; best = r; lo = mid + 1; }
     }
-    if (!best) best = fallback;
     if (!best) { best = layoutPage(page, 11, avail); best.size = 11; }
     best.avail = avail;
     try { host.dataset.dbg = 'avail=' + Math.round(avail) + ' size=' + best.size + ' used=' + best.used + ' ovf=' + best.overflow + ' drift=' + (best.drift || 0) + ' cap=' + cap; } catch (e) {}
@@ -355,12 +355,15 @@
     var view = document.getElementById('view');
     var host = document.getElementById('mushafPage');
     if (!view || !host) return;
-    var used = 8;
-    ['rchrome', 'pbar'].forEach(function (id) {
-      var el = document.getElementById(id);
-      if (el && el.offsetParent !== null) used += el.offsetHeight;
-    });
-    var h = view.clientHeight - used;
+    var cs = getComputedStyle(view);
+    var used = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
+    for (var i = 0; i < view.children.length; i++) {
+      var el = view.children[i];
+      if (el.id === 'rstage' || el.offsetParent === null) continue;
+      var s = getComputedStyle(el);
+      used += el.offsetHeight + (parseFloat(s.marginTop) || 0) + (parseFloat(s.marginBottom) || 0);
+    }
+    var h = view.clientHeight - used - 2;
     host.style.height = Math.max(240, Math.round(h)) + 'px';
   }
 

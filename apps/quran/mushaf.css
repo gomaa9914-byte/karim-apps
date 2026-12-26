@@ -9,7 +9,7 @@
 .mpage {
   background: #fdf8ec;
   border-radius: 12px;
-  padding: 12px 10px;
+  padding: 10px 5px;
   color: #12100c;
   display: grid;
   grid-template-rows: repeat(15, minmax(0, 1fr));
@@ -228,7 +228,7 @@ body.focus .pbar, body.focus #rmore { display: none !important; }
 body.focus #view.readmode { padding: 0; }
 body.focus .rstage { overflow: hidden; }
 body.focus .mpage {
-  border-radius: 0; box-shadow: none; padding: 3px 4px;
+  border-radius: 0; box-shadow: none; padding: 3px 2px;
 }
 
 .mnav .mpg {
