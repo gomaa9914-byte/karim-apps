@@ -425,7 +425,7 @@
   function isFocus() { return document.body.classList.contains('focus'); }
 
   /* ---------- قلب الصفحات باللمس: دوسة يمين/شمال + سحب ---------- */
-  var tt = { on: false, x: 0, y: 0, lx: 0, ly: 0, pinch: false, d0: 0, s0: 1, moved: 0 };
+  var tt = { on: false, x: 0, y: 0, lx: 0, ly: 0, pinch: false, d0: 0, s0: 1, moved: 0, last: 0 };
   function dist(t) {
     var dx = t[0].clientX - t[1].clientX, dy = t[0].clientY - t[1].clientY;
     return Math.sqrt(dx * dx + dy * dy) || 1;
@@ -464,6 +464,7 @@
     tt.moved = Math.max(tt.moved, Math.abs(x - tt.x) + Math.abs(y - tt.y));
   }
   function onTE(e) {
+    tt.last = Date.now();
     if (tt.pinch) {
       tt.pinch = false; tt.on = false;
       savePrefs();
@@ -486,6 +487,15 @@
       turn(t.clientX > (stage ? stage.getBoundingClientRect().left + mid : mid) ? 1 : -1);
     }
   }
+  /* لو الجهاز ما بعتش لمس (ماوس/قلم) الدوسة بتتحسب من الكليك */
+  function onStageClick(e) {
+    if (Date.now() - tt.last < 800) return;
+    if (isFocus()) { setFocus(false); return; }
+    var stage = document.getElementById('rstage');
+    if (!stage) return;
+    var rc = stage.getBoundingClientRect();
+    turn(e.clientX > rc.left + rc.width / 2 ? 1 : -1);
+  }
   function bindStage() {
     var stage = document.getElementById('rstage');
     if (!stage || stage.dataset.bound) return;
@@ -493,6 +503,7 @@
     stage.addEventListener('touchstart', onTS, { passive: true });
     stage.addEventListener('touchmove', onTM, { passive: false });
     stage.addEventListener('touchend', onTE, { passive: true });
+    stage.addEventListener('click', onStageClick);
     stage.addEventListener('touchcancel', function () { tt.on = false; tt.pinch = false; }, { passive: true });
   }
   function resize() {
