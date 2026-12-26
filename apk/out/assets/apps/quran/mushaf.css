@@ -183,8 +183,8 @@
 /* ---------- بحث السور وشريط قلب الصفحات ---------- */
 .msearch { margin: 0 0 8px; }
 #view.readmode .msearch {
-  position: sticky; top: 0; z-index: 20; padding: 4px 0 6px;
-  background: linear-gradient(180deg, #08231f 74%, rgba(8, 35, 31, .9));
+  position: sticky; top: 0; z-index: 20; padding: 8px 0 6px;
+  background: linear-gradient(180deg, #08231f 88%, rgba(8, 35, 31, .97));
 }
 .msq-wrap { position: relative; }
 .msq-in {
@@ -220,7 +220,7 @@
   padding: 0 2px; white-space: nowrap;
 }
 .mnav .mpg b { color: #ffd875; font-weight: 800; }
-.lf-pnav { margin: 8px 0 2px; }
+.lf-pnav { margin: 6px 0 8px; }
 
 /* ===== قسم الاستماع: متابعة التلاوة ===== */
 .lf-cta { margin-bottom: 10px; }
@@ -284,7 +284,7 @@
 }
 
 /* صفحة الاستماع: تشيل شريط المتابعة من ارتفاع الصفحة */
-.lf .mpage, .mwrap-embed .mpage { height: calc(100dvh - 345px); min-height: 320px; }
+.lf .mpage, .mwrap-embed .mpage { height: calc(100vh - 389px); height: calc(100dvh - 389px); min-height: 320px; }
 
 /* النسخة الاحتياطية */
 .bm-ta {

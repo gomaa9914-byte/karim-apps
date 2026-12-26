@@ -62,7 +62,7 @@
     } catch (e) {}
   }
   function savePrefs() {
-    try { localStorage.setItem(PREFS_KEY, JSON.stringify({ page: st.page, size: st.size, bookmarks: st.bookmarks })); } catch (e) {}
+    try { localStorage.setItem(PREFS_KEY, JSON.stringify({ page: st.page, size: st.size, bookmarks: st.bookmarks, zoom: st.zoom || 1 })); } catch (e) {}
   }
   loadPrefs();
   try {
@@ -190,6 +190,7 @@
     var lines = [];
     for (var i = 1; i <= 15; i++) lines.push([]);
     var overflow = false;
+    var drift = 0;
     var cur = 1, curW = 0;
     for (var t = 0; t < tokens.length; t++) {
       var tok = tokens[t];
@@ -212,11 +213,12 @@
       if (need > availWidth + 0.5) overflow = true;
       if (cur > tok.lastLine) { overflow = true; cur = tok.lastLine; }
       lines[cur - 1].push({ type: tok.type, html: tok.type === 'word' ? tok.html : null, num: tok.num, w: w, v: tok.verse });
+      if (tok.type === 'word' && cur !== tok.line) drift++;
       curW = need;
     }
     var used = 0;
     for (var u = 0; u < 15; u++) if (lines[u].length) used = u + 1;
-    return { lines: lines, overflow: overflow, used: used };
+    return { lines: lines, overflow: overflow, used: used, drift: drift };
   }
 
   function fitPage(page, hostId) {
@@ -224,15 +226,24 @@
     if (!host) return null;
     var cs = getComputedStyle(host);
     var avail = (host.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)) * 0.995;
-    var best = null;
-    // نبدأ من حجم المستخدم، ونصغّر بس لو الصفحة فاضت
-    for (var sz = SIZES[st.size]; sz >= 13; sz--) {
+    // أكبر خط ممكن: محصور بالعرض (سطر ما يفيش) وبالارتفاع (15 سطر في ارتفاع الصفحة)
+    var innerH = host.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+    var rowH = innerH / 15;
+    var factor = [0.88, 0.94, 1, 1.07, 1.14][st.size];
+    if (factor == null) factor = 1;
+    var cap = Math.floor((rowH / 1.06) * factor);
+    var best = null, fallback = null;
+    for (var sz = Math.min(cap, 64); sz >= 11; sz--) {
       var r = layoutPage(page, sz, avail);
-      if (!r.overflow) { best = r; best.size = sz; break; }
+      if (r.overflow) continue;
+      r.size = sz;
+      if (!fallback) fallback = r;
+      if (!r.drift) { best = r; break; }
     }
-    if (!best) { best = layoutPage(page, 15, avail); best.size = 15; }
+    if (!best) best = fallback;
+    if (!best) { best = layoutPage(page, 11, avail); best.size = 11; }
     best.avail = avail;
-    try { host.dataset.dbg = 'avail=' + Math.round(avail) + ' size=' + best.size + ' used=' + best.used + ' ovf=' + best.overflow + ' cw=' + host.clientWidth; } catch (e) {}
+    try { host.dataset.dbg = 'avail=' + Math.round(avail) + ' size=' + best.size + ' used=' + best.used + ' ovf=' + best.overflow + ' drift=' + (best.drift || 0) + ' cap=' + cap; } catch (e) {}
     return best;
   }
 
@@ -318,23 +329,42 @@
 
   function view() {
     var page = st.page;
-    return searchHTML() +
-      headerHTML(page) +
-      '<div class="mwrap">' +
-        '<div class="mpage" id="mushafPage"></div>' +
-        hizbHTML(page) +
+    return '<div class="rchrome" id="rchrome">' +
+        searchHTML() + headerHTML(page) +
       '</div>' +
-      '<div class="mlegend-mini" data-act="legend">مفتاح ألوان التجويد</div>' +
-      toolbarHTML() +
-      '<div class="mnav mnav-sticky">' +
+      '<div class="rstage" id="rstage">' +
+        '<div class="mpage" id="mushafPage"></div>' +
+      '</div>' +
+      '<div class="pbar" id="pbar">' +
         '<button class="btn sm ghost" data-act="prev-page">السابقة</button>' +
         '<span class="mpg">صفحة <b>' + arNum(page) + '</b> / ' + arNum(604) + '</span>' +
         '<button class="btn sm ghost" data-act="next-page">التالية</button>' +
+        '<button class="btn sm ghost pfocus" data-act="focus-on" aria-label="ملء الشاشة">⤢</button>' +
       '</div>' +
-      '<div class="credit"><button class="credit-btn" data-act="about"><span>Developed by Kareem Gomaa</span></button></div>';
+      '<div id="rmore">' +
+        hizbHTML(page) +
+        '<div class="mlegend-mini" data-act="legend">مفتاح ألوان التجويد</div>' +
+        toolbarHTML() +
+        '<div class="credit"><button class="credit-btn" data-act="about"><span>Developed by Kareem Gomaa</span></button></div>' +
+      '</div>';
   }
 
-  function afterRender() { paintPage(st.page); }
+  /* ارتفاع الصفحة بيتقاس بالبكسل من الشاشة نفسها — مش من dvh ولا sticky،
+     عشان يشتغل زي ما هو في WebView الأندرويد */
+  function sizePage() {
+    var view = document.getElementById('view');
+    var host = document.getElementById('mushafPage');
+    if (!view || !host) return;
+    var used = 8;
+    ['rchrome', 'pbar'].forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el && el.offsetParent !== null) used += el.offsetHeight;
+    });
+    var h = view.clientHeight - used;
+    host.style.height = Math.max(240, Math.round(h)) + 'px';
+  }
+
+  function afterRender() { sizePage(); paintPage(st.page); applyZoom(); bindStage(); }
 
   function go(page) {
     st.page = Math.min(604, Math.max(1, page));
@@ -358,10 +388,124 @@
     for (var j = 0; j < els.length; j++) els[j].classList.add('mv-cur');
   }
 
+  /* ---------- تكبير الصفحة بالإيدين (تكبير الشكل مش إعادة ترتيب النص) ---------- */
+  var zs = { s: 1, tx: 0, ty: 0 };
+  try {
+    var pz = JSON.parse(localStorage.getItem(PREFS_KEY) || 'null');
+    if (pz && pz.zoom) zs.s = Math.max(1, Math.min(3, Number(pz.zoom) || 1));
+  } catch (e) {}
+  st.zoom = zs.s;
+
+  function clampZoom(v) { return Math.max(1, Math.min(3, Number(v) || 1)); }
+  function applyZoom() {
+    var host = document.getElementById('mushafPage');
+    if (!host) return;
+    host.style.transformOrigin = '50% 50%';
+    if (zs.s <= 1.001 && !zs.tx && !zs.ty) { host.style.transform = ''; return; }
+    host.style.transform = 'translate(' + zs.tx + 'px,' + zs.ty + 'px) scale(' + zs.s + ')';
+  }
+  function setZoom(s, save) {
+    zs.s = clampZoom(s);
+    if (zs.s <= 1.001) { zs.tx = 0; zs.ty = 0; }
+    st.zoom = zs.s;
+    applyZoom();
+    if (save !== false) savePrefs();
+  }
+
+  /* ---------- وضع ملء الشاشة ---------- */
+  function setFocus(on) {
+    document.body.classList.toggle('focus', !!on);
+    st.focus = !!on;
+    if (window.MU_REFRESH) window.MU_REFRESH();
+    else { sizePage(); paintPage(st.page); applyZoom(); }
+  }
+  function isFocus() { return document.body.classList.contains('focus'); }
+
+  /* ---------- قلب الصفحات باللمس: دوسة يمين/شمال + سحب ---------- */
+  var tt = { on: false, x: 0, y: 0, lx: 0, ly: 0, pinch: false, d0: 0, s0: 1, moved: 0 };
+  function dist(t) {
+    var dx = t[0].clientX - t[1].clientX, dy = t[0].clientY - t[1].clientY;
+    return Math.sqrt(dx * dx + dy * dy) || 1;
+  }
+  function turn(d) {
+    var p = st.page + d;
+    if (p < 1 || p > 604) return;
+    go(p);
+    if (window.MU_REFRESH) window.MU_REFRESH();
+  }
+  function onTS(e) {
+    if (e.touches.length >= 2) {
+      tt.pinch = true; tt.d0 = dist(e.touches); tt.s0 = zs.s;
+      return;
+    }
+    tt.on = true; tt.pinch = false; tt.moved = 0;
+    tt.x = tt.lx = e.touches[0].clientX;
+    tt.y = tt.ly = e.touches[0].clientY;
+  }
+  function onTM(e) {
+    if (tt.pinch && e.touches.length >= 2) {
+      if (e.cancelable) e.preventDefault();
+      setZoom(tt.s0 * (dist(e.touches) / tt.d0), false);
+      return;
+    }
+    if (!tt.on || !e.touches.length) return;
+    var x = e.touches[0].clientX, y = e.touches[0].clientY;
+    if (zs.s > 1.001) {
+      if (e.cancelable) e.preventDefault();
+      zs.tx += x - tt.lx; zs.ty += y - tt.ly;
+      tt.lx = x; tt.ly = y;
+      tt.moved = 99;
+      applyZoom();
+      return;
+    }
+    tt.moved = Math.max(tt.moved, Math.abs(x - tt.x) + Math.abs(y - tt.y));
+  }
+  function onTE(e) {
+    if (tt.pinch) {
+      tt.pinch = false; tt.on = false;
+      savePrefs();
+      return;
+    }
+    if (!tt.on) return;
+    tt.on = false;
+    if (zs.s > 1.001) { savePrefs(); return; }
+    var t = (e.changedTouches && e.changedTouches[0]) || null;
+    if (!t) return;
+    var dx = t.clientX - tt.x, dy = t.clientY - tt.y;
+    if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+      turn(dx < 0 ? 1 : -1);
+      return;
+    }
+    if (Math.abs(dx) < 14 && Math.abs(dy) < 14) {
+      if (isFocus()) { setFocus(false); return; }
+      var stage = document.getElementById('rstage');
+      var mid = stage ? stage.getBoundingClientRect().width / 2 : 0;
+      turn(t.clientX > (stage ? stage.getBoundingClientRect().left + mid : mid) ? 1 : -1);
+    }
+  }
+  function bindStage() {
+    var stage = document.getElementById('rstage');
+    if (!stage || stage.dataset.bound) return;
+    stage.dataset.bound = '1';
+    stage.addEventListener('touchstart', onTS, { passive: true });
+    stage.addEventListener('touchmove', onTM, { passive: false });
+    stage.addEventListener('touchend', onTE, { passive: true });
+    stage.addEventListener('touchcancel', function () { tt.on = false; tt.pinch = false; }, { passive: true });
+  }
+  function resize() {
+    if (!document.getElementById('mushafPage')) return;
+    sizePage(); paintPage(st.page); applyZoom();
+  }
+
   window.MUSHAF_PAGE = {
     view: view,
     searchHTML: searchHTML,
     afterRender: afterRender,
+    sizePage: sizePage,
+    resize: resize,
+    setFocus: setFocus,
+    isFocus: isFocus,
+    setZoom: setZoom,
     go: go,
     state: st,
     page: function () { return st.page; },
