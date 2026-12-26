@@ -1,0 +1,1007 @@
+/* تطبيق نور القرآن: المصحف كامل (نص تنزيل العثماني) + استماع لكل القراء + تسميع.
+   - نص المصحف محفوظ جوه التطبيق (mushaf.js) فبيفتح بدون نت من أول مرة بعد التثبيت.
+   - الصوت من mp3quran.net وبيتحمل سورة سورة، مش كله جوه التطبيق. */
+(function () {
+  'use strict';
+
+  var SURAHS = window.SURAHS || [];
+  var MUSHAF = window.MUSHAF || { surahs: [] };
+  var RECITERS = window.RECITERS || [];
+  var I = window.I;
+  var CREDIT = '<div class="credit"><button class="credit-btn" data-act="about"><span>Developed by Kareem Gomaa</span></button></div>';
+  var PREF = 'quran.pref.v2';
+  var CACHE = 'quran-audio-v1';
+
+  var audio = new Audio();
+  window.APP_AUDIO = audio;
+  audio.preload = 'none';
+  audio.style.display = 'none';
+  document.body.appendChild(audio);
+
+  var prefs = loadPrefs();
+  var view = 'read';
+  try { var _qv = new URLSearchParams(location.search).get('view'); if (_qv) view = _qv; } catch (e) {}
+  var openSurah = null;
+  var q = '';
+  var ts = { surah: 1, ayah: 1, revealed: true, result: null };
+  var current = null;
+  var cached = {};
+  var blobUrls = {};
+  var pending = {};
+
+  function loadPrefs() {
+    var d = { reciterId: RECITERS.length ? RECITERS[0].id : '', moshafIdx: 0, font: 1, lastSurah: 0, loc: null, method: 'egypt', tafsir: false };
+    try {
+      var p = JSON.parse(localStorage.getItem(PREF) || 'null');
+      if (!p) return d;
+      Object.keys(d).forEach(function (k) { if (p[k] === undefined) p[k] = d[k]; });
+      return p;
+    } catch (e) { return d; }
+  }
+  function savePrefs() { try { localStorage.setItem(PREF, JSON.stringify(prefs)); } catch (e) {} }
+
+  try {
+    var _qr = new URLSearchParams(location.search).get('rec');
+    if (_qr) prefs.reciterId = Number(_qr);
+  } catch (e) {}
+  function reciterObj() {
+    for (var i = 0; i < RECITERS.length; i++) if (RECITERS[i].id === prefs.reciterId) return RECITERS[i];
+    return RECITERS[0] || null;
+  }
+  function moshafObj() {
+    var r = reciterObj();
+    if (!r) return null;
+    return r.moshaf[prefs.moshafIdx] || r.moshaf[0] || null;
+  }
+  function moshafLabel(m) {
+    if (!m) return '';
+    return m.total < 114 ? m.name + ' (' + nSura(m.total) + ')' : m.name;
+  }
+  function urlFor(n) {
+    var m = moshafObj();
+    if (!m || !m.server) return '';
+    if (m.total < 114 && m.list && m.list.indexOf(n) === -1) return '';
+    return m.server + String(n).padStart(3, '0') + '.mp3';
+  }
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  /* أرقام لاتينية زي ما كريم طلب — نص المصحف نفسه مش بيتلمس */
+  function arNum(n) { return String(n); }
+  function plural(n, f) {
+    n = Math.abs(Math.round(Number(n) || 0));
+    if (n === 0) return f[2];
+    var m = n % 100;
+    if (m === 1) return f[0];
+    if (m === 2) return f[1];
+    if (m >= 3 && m <= 10) return f[2];
+    return f[3];
+  }
+  var F_AYA = ['آية واحدة', 'آيتين', 'آيات', 'آية'];
+  var F_SURA = ['سورة واحدة', 'سورتين', 'سور', 'سورة'];
+  var F_TILAWA = ['تلاوة واحدة', 'تلاوتين', 'تلاوات', 'تلاوة'];
+  var F_WORD = ['كلمة واحدة', 'كلمتين', 'كلمات', 'كلمة'];
+  function nAya(n) { n = Math.round(Number(n) || 0); if (n === 1 || n === 2) return plural(n, F_AYA); return arNum(n) + ' ' + plural(n, F_AYA); }
+  function nSura(n) { n = Math.round(Number(n) || 0); if (n === 1 || n === 2) return plural(n, F_SURA); return arNum(n) + ' ' + plural(n, F_SURA); }
+  function nTilawa(n) { n = Math.round(Number(n) || 0); if (n === 1 || n === 2) return plural(n, F_TILAWA); return arNum(n) + ' ' + plural(n, F_TILAWA); }
+  function nWord(n) { n = Math.round(Number(n) || 0); if (n === 1 || n === 2) return plural(n, F_WORD); return arNum(n) + ' ' + plural(n, F_WORD); }
+  function fmt(sec) {
+    if (!isFinite(sec) || sec < 0) sec = 0;
+    var m = Math.floor(sec / 60), s = Math.floor(sec % 60);
+    return m + ':' + String(s).padStart(2, '0');
+  }
+  function surahMeta(n) {
+    for (var i = 0; i < SURAHS.length; i++) if (SURAHS[i].n === n) return SURAHS[i];
+    return { n: n, ar: 'سورة ' + n, ayahs: (MUSHAF.surahs[n - 1] || []).length, type: '' };
+  }
+  var AY_CACHE = {};
+  function ayahsOf(n) {
+    if (window.QURAN) {
+      if (AY_CACHE[n]) return AY_CACHE[n];
+      var out = [];
+      for (var i = 0; i < window.QURAN.m.length; i++) if (window.QURAN.m[i][0] === n) out[window.QURAN.m[i][1] - 1] = window.QURAN.v[i];
+      AY_CACHE[n] = out;
+      return out;
+    }
+    return MUSHAF.surahs[n - 1] || [];
+  }
+
+  function contactHTML() {
+    return '<div class="contact">' +
+      '<a href="tel:+201126214046">' + I('phone') + ' +20 112 621 4046</a>' +
+      '<a href="mailto:gomaa9914@gmail.com">' + I('mail') + ' gomaa9914@gmail.com</a>' +
+      '<a href="https://www.youtube.com/@kareemgomaa11" target="_blank" rel="noopener">' + I('youtube') + ' youtube.com/@kareemgomaa11</a>' +
+    '</div>';
+  }
+  function aboutHTML() {
+    return '<div class="credit" style="border:0;margin:0;padding:2px 0"><span>Developed by Kareem Gomaa</span></div>' + contactHTML() +
+      '<div class="divider"></div>' +
+      '<div class="mini muted" style="line-height:1.85">' +
+      '<b>نص المصحف وتقسيم الصفحات:</b> طبعة المدينة، 604 صفحة و15 سطراً — بيانات hafsData v2.0 الموزّعة برخصة MIT في مستودع younus-ms/mushaf.<br><br>' +
+      '<b>الخط:</b> KFGQPC Uthmanic Hafs (الإصدار 18) — مجمع الملك فهد لطباعة المصحف الشريف، رخصة المستخدم النهائي للخط: الاستخدام والنسخ والتوزيع مجاناً مع منع التعديل أو البيع، والخط مضمّن كما هو.<br><br>' +
+      '<b>ألوان التجويد:</b> محسوبة بقواعد التجويد على النص العثماني بمكتبة quranic-phonemizer (رخصة MIT)، والمفتاح في التطبيق يشرح كل لون.<br><br>' +
+      '<b>أرقام الأجزاء والأحزاب:</b> تحقّق مقابل quran-meta (رخصة MIT).<br><br>' +
+      '<b>التلاوات (مشغل السورة):</b> mp3quran.net — ' +
+      '<a href="https://www.mp3quran.net/privacy-en.html" target="_blank" rel="noopener" style="color:#ffd875">شروط الموقع</a><br>' +
+      'الصوت بيتحمل سورة سورة، فمش كله جوه التطبيق.<br><br>' +
+      '<b>التلاوة آية بآية (قسم الاستماع مع المتابعة):</b> Al Quran Cloud CDN — ' +
+      '<a href="https://cdn.islamic.network" target="_blank" rel="noopener" style="color:#ffd875">cdn.islamic.network</a><br>' +
+      'شروط الخدمة (آخر تحديث 13 نوفمبر 2026): «You may stream, embed and download the recitations for personal and educational use. If you put them in a commercial product, the reciters may ask you to remove them.» ' +
+      'وحقوق التلاوات تبقى لأصحابها من القراء، واسم القارئ ظاهر في المشغل وفي كل شاشة استماع. ' +
+      'التطبيق مجاني وغير تجاري، والصوت بيتحمّل وقت التشغيل فقط — مفيش أي ملف صوت مضمّن جوه التطبيق ولا في نسخة الأندرويد، ' +
+      'والملفات بتتخزن مؤقتاً على الجهاز زي ما الخدمة بتطلب. ' +
+      '<a href="https://alquran.cloud/terms-and-conditions" target="_blank" rel="noopener" style="color:#ffd875">نص الشروط كامل</a><br><br>' +
+      '<b>التفسير:</b> ' + esc((window.TAFSIR || {}).name || 'التفسير الميسر') + ' — ' + esc((window.TAFSIR || {}).publisher || 'مجمع الملك فهد لطباعة المصحف الشريف') + '<br>' +
+      'الإصدار: ' + esc((window.TAFSIR || {}).version || '') + ' · المصدر: ' +
+      '<a href="https://quranenc.com/ar/browse/arabic_moyassar" target="_blank" rel="noopener" style="color:#ffd875">QuranEnc.com</a><br>' +
+      'منشور بشروط الناشر: بدون تعديل، مع ذكر الناشر والمصدر ورقم الإصدار.<br><br>' +
+      '<b>الأذكار:</b> «حصن المسلم من أذكار الكتاب والسنة» للشيخ سعيد بن علي بن وهف القحطاني — يسمح المؤلف بطبعه وتوزيعه مجاناً بدون حذف أو إضافة أو تغيير، وقف لله تعالى.<br><br>' +
+      '<b>أدعية من القرآن:</b> آيات من نص المصحف المحفوظ في التطبيق نفسه، مختارة في قسم مستقل.<br><br>' +
+      '<b>مواقيت الصلاة:</b> الهيئة المصرية العامة للمساحة.' +
+      '</div>';
+  }
+
+  /* ================= القائمة ================= */
+  function surahListHTML(kind) {
+    var list = SURAHS;
+    if (q) {
+      var ql = q.trim().toLowerCase();
+      list = SURAHS.filter(function (s) {
+        return s.ar.indexOf(q.trim()) !== -1 || String(s.n) === q.trim() || (s.en || '').toLowerCase().indexOf(ql) !== -1;
+      });
+    }
+    var html = '';
+    if (kind === 'read' && !q) html += wirdHTML();
+    html += '<div class="search"><input id="q" placeholder="دور على سورة بالاسم أو الرقم" autocomplete="off" value="' + esc(q) + '"></div>';
+    if (kind === 'read' && prefs.lastSurah && !q) {
+      var lm = surahMeta(prefs.lastSurah);
+      html += '<div class="card" style="padding:11px"><div class="row between"><span class="mini muted">كمّل من ' + esc(lm.ar) + '</span>' +
+        '<button class="btn sm gold" data-open="' + prefs.lastSurah + '">افتح</button></div></div>';
+    }
+    if (!list.length) html += '<div class="empty">مفيش سورة بالاسم ده</div>';
+    list.forEach(function (s) {
+      var url = urlFor(s.n);
+      var isCur = current && current.n === s.n;
+      var isCached = url && !!cached[url];
+      var right = kind === 'read'
+        ? '<button class="play" data-open="' + s.n + '" aria-label="افتح ' + esc(s.ar) + '">' + I('book') + '</button>'
+        : (url
+            ? '<button class="play" data-play="' + s.n + '" aria-label="تشغيل ' + esc(s.ar) + '">' + (isCur && !audio.paused ? I('pause') : I('play')) + '</button>'
+            : '<span class="mini muted" style="font-size:10px;text-align:center">مش<br>متاحة</span>');
+      html += '<div class="surah' + (isCur ? ' active' : '') + '">' +
+        '<div class="no">' + arNum(s.n) + '</div>' +
+        '<div class="info"><b>' + esc(s.ar) + '</b><span>' + nAya(s.ayahs) + ' · ' + esc(s.type || '') +
+        (isCached ? ' · <span class="off">متاحة بدون نت</span>' : '') + '</span></div>' + right +
+        '</div>';
+    });
+    html += CREDIT;
+    return html;
+  }
+
+  /* ================= القراءة ================= */
+  function tafsirOf(n) {
+    var T = window.TAFSIR;
+    if (!T || !T.surahs) return [];
+    return T.surahs[n - 1] || [];
+  }
+  function mushafHTML(n) {
+    var ayahs = ayahsOf(n);
+    var out = '';
+    if (prefs.tafsir) {
+      var taf = tafsirOf(n);
+      // التفسير الميسر بيشرح مجموعة آيات مع بعض، والمصدر بيكرر نفس النص لكل آية في المجموعة.
+      // فبنعرض النص مرة واحدة آخر المجموعة ومكتوب معاه مداه.
+      var ends = {}, starts = {};
+      var gStart = 1, gText = taf[0] || '';
+      for (var i = 1; i <= ayahs.length; i++) {
+        var cur = i < ayahs.length ? (taf[i] || '') : null;
+        if (cur !== gText) {
+          ends[i] = gText; starts[i] = gStart;
+          gStart = i + 1; gText = cur || '';
+        }
+      }
+      ayahs.forEach(function (t, i) {
+        var k = i + 1;
+        out += '<div class="ayblock"><div class="aytext">' + esc(t) + '<span class="num">' + arNum(k) + '</span></div>';
+        if (ends[k]) {
+          var from = starts[k];
+          out += '<div class="taf">' +
+            (from !== k ? '<div class="taf-lbl">تفسير الآيات ' + from + ' إلى ' + k + '</div>' : '') +
+            esc(ends[k]) + '</div>';
+        }
+        out += '</div>';
+      });
+      return out;
+    }
+    ayahs.forEach(function (t, i) {
+      out += '<span class="ay" id="ay-' + (i + 1) + '">' + esc(t) + '<span class="num">' + arNum(i + 1) + '</span> </span>';
+    });
+    return out;
+  }
+  function viewSurah(n) {
+    var m = surahMeta(n);
+    var html = '<div class="rhead">' +
+      '<button class="btn sm ghost" data-act="back-list">' + I('prev') + ' كل السور</button>' +
+      '<button class="btn sm ' + (prefs.tafsir ? 'gold' : 'ghost') + '" data-act="toggle-tafsir">' + (prefs.tafsir ? 'التفسير ظاهر' : 'التفسير') + '</button>' +
+      '</div>' +
+      '<div class="mini muted" style="margin:0 4px 8px">' + esc(m.ar) + ' · ' + nAya(m.ayahs) + ' · ' + esc(m.type || '') + '</div>';
+    html += '<div class="mushaf f' + (prefs.font || 0) + (prefs.tafsir ? ' with-taf' : '') + '" id="mushaf">' + mushafHTML(n) + '</div>';
+    html += '<div class="nav2">' +
+      (n > 1 ? '<button class="btn sm ghost" data-open="' + (n - 1) + '">' + I('prev') + ' ' + esc(surahMeta(n - 1).ar) + '</button>' : '') +
+      '<button class="btn sm gold" data-act="tasmee-here">' + I('pen') + ' تسميع السورة</button>' +
+      (n < 114 ? '<button class="btn sm ghost" data-open="' + (n + 1) + '">' + esc(surahMeta(n + 1).ar) + ' ' + I('next') + '</button>' : '') +
+      '</div>';
+    html += '<div class="note">نص المصحف من مشروع تنزيل (Tanzil) بالرسم العثماني، محفوظ جوه التطبيق — بيفتح بدون نت.</div>';
+    html += CREDIT;
+    return html;
+  }
+
+  /* ================= الاستماع ================= */
+  function viewListen() {
+    var m = moshafObj(), r = reciterObj();
+    var html = '<div class="card" style="padding:11px"><div class="row between">' +
+      '<div class="grow"><div class="mini muted">القارئ</div><b style="font-size:14px">' + esc(r ? r.name : '') + '</b>' +
+      '<div class="mini muted">' + esc(moshafLabel(m)) + '</div></div>' +
+      '<button class="btn sm gold" data-act="pick-reciter">' + I('search') + ' تغيير</button></div></div>';
+    var lf = window.LISTEN_FOLLOW;
+    if (lf && lf.active()) return html + lf.panelHTML();
+    var ed = lf ? lf.editionFor(r) : null;
+    html += '<div class="card lf-cta"><div class="row between">' +
+      '<div class="grow"><b style="font-size:14px">تلاوة مع متابعة الصفحة</b>' +
+      '<div class="mini muted">' + (ed ? 'الصفحة تتحرك مع الآية اللي بتتقرا، والآية الحالية عليها تظليل خفيف.' : 'القارئ ده مش متاح آية بآية — اختر قارئاً آخر للمتابعة.') + '</div></div>' +
+      '<button class="btn sm gold" data-act="lf-start"' + (ed ? '' : ' disabled') + '>▶ ابدأ</button></div></div>';
+    html += surahListHTML('listen');
+    return html;
+  }
+
+  /* ================= التسميع ================= */
+  function normWord(w) {
+    return String(w)
+      .replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640\u08F0-\u08FF]/g, '')
+      .replace(/[ٱآأإ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/ؤ/g, 'و').replace(/ئ/g, 'ي')
+      .replace(/[^\u0621-\u064A]/g, '');
+  }
+  function tokenize(t) {
+    return String(t || '').split(/\s+/).map(function (x) { return x.trim(); }).filter(Boolean);
+  }
+  function align(ref, usr) {
+    var n = ref.length, m = usr.length, i, j;
+    var dp = [];
+    for (i = 0; i <= n; i++) { dp.push(new Array(m + 1).fill(0)); }
+    for (i = n - 1; i >= 0; i--) {
+      for (j = m - 1; j >= 0; j--) {
+        dp[i][j] = ref[i] === usr[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+      }
+    }
+    var marks = [], extra = [];
+    i = 0; j = 0;
+    while (i < n && j < m) {
+      if (ref[i] === usr[j]) { marks.push('ok'); i++; j++; }
+      else if (dp[i + 1][j] >= dp[i][j + 1]) { marks.push('miss'); i++; }
+      else { extra.push(usr[j]); j++; }
+    }
+    while (i < n) { marks.push('miss'); i++; }
+    while (j < m) { extra.push(usr[j]); j++; }
+    return { marks: marks, extra: extra };
+  }
+  function tasmeeResult() {
+    var ayahs = ayahsOf(ts.surah);
+    var text = ayahs[ts.ayah - 1] || '';
+    var refWords = tokenize(text);
+    var usrWords = tokenize(ts.typed || '');
+    var refNorm = refWords.map(normWord);
+    var usrNorm = usrWords.map(normWord);
+    var a = align(refNorm, usrNorm);
+    var ok = a.marks.filter(function (x) { return x === 'ok'; }).length;
+    var pct = refWords.length ? Math.round((ok / refWords.length) * 100) : 0;
+    return { refWords: refWords, marks: a.marks, extra: a.extra, pct: pct, ok: ok, total: refWords.length };
+  }
+  function viewTasmee() {
+    var ayahs = ayahsOf(ts.surah);
+    if (ts.ayah > ayahs.length) ts.ayah = 1;
+    var text = ayahs[ts.ayah - 1] || '';
+    var html = '<div class="card">' +
+      (window.MUSHAF_PAGE && window.MUSHAF_PAGE.searchHTML ? window.MUSHAF_PAGE.searchHTML() : '') +
+      '<div class="ts-head">' +
+      '<select id="tsSurah">' + SURAHS.map(function (s) {
+        return '<option value="' + s.n + '"' + (s.n === ts.surah ? ' selected' : '') + '>' + esc(s.ar) + '</option>';
+      }).join('') + '</select>' +
+      '<select id="tsAyah">' + ayahs.map(function (_, i) {
+        return '<option value="' + (i + 1) + '"' + ((i + 1) === ts.ayah ? ' selected' : '') + '>آية ' + arNum(i + 1) + '</option>';
+      }).join('') + '</select>' +
+      '</div>';
+
+    var body;
+    if (ts.result) {
+      body = ts.result.refWords.map(function (w, i) {
+        var cls = ts.result.marks[i] === 'ok' ? 'w ok' : 'w miss';
+        return '<span class="' + cls + '">' + esc(w) + '</span>';
+      }).join(' ');
+    } else {
+      body = esc(text);
+    }
+    html += '<div class="ayah-box' + (ts.revealed || ts.result ? '' : ' hidden-text') + '" id="ayahBox">' + body + '</div>';
+
+    html += '<div class="row" style="gap:8px;margin-bottom:10px">' +
+      '<button class="btn sm ghost grow" data-act="ts-toggle">' + I(ts.revealed ? 'close' : 'book') + ' ' + (ts.revealed ? 'أخفِ الآية' : 'أظهر الآية') + '</button>' +
+      '<button class="btn sm ghost grow" data-act="ts-next">' + I('next') + ' الآية اللي بعدها</button>' +
+      '</div>';
+
+    if (ts.ayah === 1 && ts.surah !== 1 && ts.surah !== 9) {
+      html += '<div class="mini muted" style="margin:-2px 0 10px">أول آية في السورة بتبدأ بالبسملة في نص المصحف، فهي محسوبة مع الآية.</div>';
+    }
+    html += '<label class="field"><span>اكتب اللي حفظته</span>' +
+      '<textarea class="recite" id="tsInput" placeholder="اكتب الآية من حفظك...">' + esc(ts.typed || '') + '</textarea></label>';
+    html += '<div class="row" style="gap:8px">' +
+      '<button class="btn gold grow" data-act="ts-check">' + I('check') + ' صحّح</button>' +
+      '<button class="btn ghost" data-act="ts-reset">مسح</button></div>';
+
+    if (ts.result) {
+      html += '<div class="score"><div class="pct">' + ts.result.pct + '%</div>' +
+        '<div class="bar"><i style="width:' + ts.result.pct + '%"></i></div></div>';
+      html += '<div class="mini">' + nWord(ts.result.ok) + ' صح من ' + nWord(ts.result.total) + '.</div>';
+      if (ts.result.extra.length) {
+        html += '<div class="mini" style="color:#ffb3b3;margin-top:6px">كلمات زيادة أو غلط: ' + esc(ts.result.extra.join('، ')) + '</div>';
+      }
+      html += '<div class="legend"><span><b style="color:#b9f5a5">أخضر</b> صح</span>' +
+        '<span><b style="color:#ffd0d0">أحمر</b> ناقص أو غلط</span></div>';
+    }
+
+    html += '<div class="divider"></div>' +
+      '<div class="mini muted" style="line-height:1.8">التصحيح بيقارن اللي بتكتبه بنص الآية كلمة كلمة. ' +
+      'التطبيق مبيسمعش صوتك: التعرف على الكلام محتاج سيرفر ونت، فمفيش هنا تصحيح بالسمع — ' +
+      'اللي بتحفظه بتكتبه، والتطبيق يقولك الغلط فين.</div>';
+    html += '</div>' + CREDIT;
+    return html;
+  }
+
+  function toast(msg) {
+    var t = document.createElement('div');
+    t.textContent = msg;
+    t.style.cssText = 'position:fixed;left:50%;top:calc(128px + env(safe-area-inset-top));transform:translateX(-50%);background:#12605a;color:#fff;padding:11px 18px;border-radius:999px;font-size:13px;z-index:99;box-shadow:0 6px 20px rgba(0,0,0,.35);max-width:88vw;text-align:center;pointer-events:none';
+    document.body.appendChild(t);
+    setTimeout(function () { t.remove(); }, 1900);
+  }
+
+  /* ================= الورد اليومي ================= */
+  function dayKey(d) {
+    d = d || new Date();
+    return d.getFullYear() + '-' + two(d.getMonth() + 1) + '-' + two(d.getDate());
+  }
+  function wirdState() {
+    if (!prefs.wird || typeof prefs.wird !== 'object') {
+      prefs.wird = { amount: 5, s: 1, a: 1, lastDone: null, streak: 0, time: '20:00' };
+    }
+    var w = prefs.wird;
+    if (!w.amount) w.amount = 5;
+    if (!w.s) w.s = 1;
+    if (!w.a) w.a = 1;
+    if (!w.time) w.time = '20:00';
+    return w;
+  }
+  function wirdRange() {
+    var w = wirdState();
+    var s = w.s, a = w.a, left = w.amount;
+    var from = { s: s, a: a }, to = { s: s, a: a };
+    var guard = 0;
+    while (left > 0 && guard++ < 200) {
+      var n = ayahsOf(s).length || 1;
+      var take = Math.min(left, n - a + 1);
+      to = { s: s, a: a + take - 1 };
+      left -= take;
+      if (left > 0) {
+        s = s + 1; a = 1;
+        if (s > 114) { to = { s: 114, a: ayahsOf(114).length }; break; }
+      }
+    }
+    return { from: from, to: to };
+  }
+  function wirdDoneToday() { return wirdState().lastDone === dayKey(); }
+  function wirdComplete() {
+    var w = wirdState();
+    var r = wirdRange();
+    var ns = r.to.s, na = r.to.a + 1;
+    if (na > (ayahsOf(ns).length || 1)) { ns = ns + 1; na = 1; }
+    if (ns > 114) { ns = 1; na = 1; }
+    var yesterday = new Date(); yesterday.setDate(yesterday.getDate() - 1);
+    var prev = w.lastDone;
+    w.streak = (prev === dayKey(yesterday)) ? (w.streak || 0) + 1 : 1;
+    w.lastDone = dayKey();
+    w.s = ns; w.a = na;
+    savePrefs();
+    render();
+    toast('تم ورد النهاردة · ' + (w.streak) + ' يوم ورا بعض');
+  }
+  function wirdHTML() {
+    var w = wirdState();
+    var r = wirdRange();
+    var done = wirdDoneToday();
+    var fromN = surahMeta(r.from.s).ar + ' · آية ' + r.from.a;
+    var toN = surahMeta(r.to.s).ar + ' · آية ' + r.to.a;
+    var range = r.from.s === r.to.s
+      ? (surahMeta(r.from.s).ar + ' · من آية ' + r.from.a + ' لآية ' + r.to.a)
+      : (fromN + ' ← ' + toN);
+    var now = new Date();
+    var hm = two(now.getHours()) + ':' + two(now.getMinutes());
+    var past = hm >= w.time;
+    var html = '<div class="card wird' + (done ? ' done' : '') + '">' +
+      '<div class="row between" style="margin-bottom:6px">' +
+      '<b>' + I('book') + ' ورد النهاردة</b>' +
+      '<button class="btn sm ghost" data-act="wird-set">تعديل</button></div>' +
+      '<div class="mini">' + esc(range) + ' · ' + nAya(w.amount) + ' كل يوم</div>';
+    if (done) {
+      html += '<div class="row between" style="margin-top:8px"><span class="badge green">' + I('check') + ' خلصت ورد النهاردة</span>' +
+        '<span class="mini">' + w.streak + ' يوم ورا بعض</span></div>';
+    } else {
+      if (past) html += '<div class="mini" style="color:#ffd875;margin-top:6px">' + I('bell') + ' الوقت اللي حددته فات — باقي وردك.</div>';
+      html += '<div class="row" style="gap:8px;margin-top:10px">' +
+        '<button class="btn sm gold grow" data-act="wird-open">افتح الورد</button>' +
+        '<button class="btn sm ghost grow" data-act="wird-done">خلصته</button></div>';
+    }
+    html += '<div class="mini muted" style="margin-top:8px">التنبيه جوه التطبيق بس — مش إشعار بره التطبيق، ومش هيوصلك لو التطبيق مقفول.</div>' +
+      '</div>';
+    return html;
+  }
+  function wirdSheet() {
+    var w = wirdState();
+    return '<h3>إعداد الورد</h3>' +
+      '<label class="field"><span>كام آية كل يوم</span><select id="wAmount">' +
+      [3, 5, 10, 20, 50].map(function (n) { return '<option value="' + n + '"' + (w.amount === n ? ' selected' : '') + '>' + nAya(n) + '</option>'; }).join('') +
+      '</select></label>' +
+      '<label class="field"><span>وقت التنبيه (جوه التطبيق)</span><input id="wTime" type="time" value="' + esc(w.time) + '"></label>' +
+      '<label class="field"><span>يبدأ من سورة</span><select id="wSurah">' +
+      SURAHS.map(function (s) { return '<option value="' + s.n + '"' + (s.n === w.s ? ' selected' : '') + '>' + esc(s.ar) + '</option>'; }).join('') +
+      '</select></label>' +
+      '<div class="mini muted" style="margin-bottom:12px">التنبيه بيظهر جوه التطبيق لما تفتحه بعد الوقت اللي تحدده. مفيش إشعارات بره التطبيق.</div>' +
+      '<div class="actions"><button class="btn ghost" data-act="close-about">إلغاء</button><button class="btn primary" data-act="wird-save">حفظ</button></div>';
+  }
+
+  /* ================= الصلاة والقبلة ================= */
+  var CITIES = [
+    { n: 'القاهرة', lat: 30.0444, lon: 31.2357 },
+    { n: 'الجيزة', lat: 30.0131, lon: 31.2089 },
+    { n: 'الإسكندرية', lat: 31.2001, lon: 29.9187 },
+    { n: 'المنصورة', lat: 31.0409, lon: 31.3785 },
+    { n: 'طنطا', lat: 30.7885, lon: 31.0019 },
+    { n: 'أسيوط', lat: 27.1809, lon: 31.1837 },
+    { n: 'المنيا', lat: 28.1099, lon: 30.7503 },
+    { n: 'سوهاج', lat: 26.5591, lon: 31.6957 },
+    { n: 'الأقصر', lat: 25.6872, lon: 32.6396 },
+    { n: 'أسوان', lat: 24.0889, lon: 32.8998 },
+    { n: 'بورسعيد', lat: 31.2653, lon: 32.3019 },
+    { n: 'السويس', lat: 29.9668, lon: 32.5498 },
+    { n: 'الإسماعيلية', lat: 30.5965, lon: 32.2715 },
+    { n: 'الغردقة', lat: 27.2579, lon: 33.8116 },
+    { n: 'شرم الشيخ', lat: 27.9158, lon: 34.3299 },
+    { n: 'مكة المكرمة', lat: 21.4225, lon: 39.8262 },
+    { n: 'المدينة المنورة', lat: 24.5247, lon: 39.5692 },
+    { n: 'الرياض', lat: 24.7136, lon: 46.6753 },
+    { n: 'جدة', lat: 21.4858, lon: 39.1925 },
+    { n: 'دبي', lat: 25.2048, lon: 55.2708 },
+    { n: 'الكويت', lat: 29.3759, lon: 47.9774 },
+    { n: 'الدوحة', lat: 25.2854, lon: 51.5310 },
+    { n: 'عمّان', lat: 31.9539, lon: 35.9106 },
+    { n: 'بيروت', lat: 33.8938, lon: 35.5018 },
+    { n: 'بغداد', lat: 33.3152, lon: 44.3661 },
+    { n: 'الخرطوم', lat: 15.5007, lon: 32.5599 },
+    { n: 'لندن', lat: 51.5074, lon: -0.1278 },
+    { n: 'نيويورك', lat: 40.7128, lon: -74.0060 }
+  ];
+  var NAMES = { fajr: 'الفجر', sunrise: 'الشروق', dhuhr: 'الظهر', asr: 'العصر', maghrib: 'المغرب', isha: 'العشاء' };
+  var ORDER = ['fajr', 'sunrise', 'dhuhr', 'asr', 'maghrib', 'isha'];
+  var salatTick = null;
+  var compassData = { heading: null, ok: false };
+
+  function tzOffset() { return -new Date().getTimezoneOffset() / 60; }
+  function two(n) { return (n < 10 ? '0' : '') + n; }
+  function clockStr(h) {
+    if (h === null || h === undefined) return '--:--';
+    var m = Math.round(h * 60);
+    var hh = Math.floor(m / 60) % 24, mm = m % 60;
+    var suffix = hh < 12 ? 'ص' : 'م';
+    var h12 = hh % 12; if (h12 === 0) h12 = 12;
+    return h12 + ':' + two(mm) + ' ' + suffix;
+  }
+  function todayTimes() {
+    var d = new Date();
+    var loc = prefs.loc || CITIES[0];
+    var t = window.Prayer.times({
+      lat: loc.lat, lon: loc.lon, tz: tzOffset(),
+      year: d.getFullYear(), month: d.getMonth() + 1, day: d.getDate(),
+      method: prefs.method || 'egypt'
+    });
+    t.dateLabel = d.getDate() + ' ' + MONTHS_AR[d.getMonth()];
+    t.city = loc.n;
+    return t;
+  }
+  var MONTHS_AR = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+
+  function nextPrayer(t) {
+    var now = new Date();
+    var cur = now.getHours() + now.getMinutes() / 60 + now.getSeconds() / 3600;
+    for (var i = 0; i < ORDER.length; i++) {
+      var k = ORDER[i];
+      if (t[k] !== null && t[k] > cur) return { key: k, at: t[k], inHours: t[k] - cur };
+    }
+    return { key: 'fajr', at: t.fajr, inHours: t.fajr + 24 - cur, tomorrow: true };
+  }
+  var F_HOUR = ['ساعة واحدة', 'ساعتين', 'ساعات', 'ساعة'];
+  var F_MINS = ['دقيقة واحدة', 'دقيقتين', 'دقائق', 'دقيقة'];
+  function nHour(n) { n = Math.round(Number(n) || 0); if (n === 1 || n === 2) return plural(n, F_HOUR); return n + ' ' + plural(n, F_HOUR); }
+  function nMins(n) { n = Math.round(Number(n) || 0); if (n === 1 || n === 2) return plural(n, F_MINS); return n + ' ' + plural(n, F_MINS); }
+  function untilStr(h) {
+    var mins = Math.max(0, Math.round(h * 60));
+    var hh = Math.floor(mins / 60), mm = mins % 60;
+    if (hh <= 0) return 'فاضل ' + nMins(mm);
+    return 'فاضل ' + nHour(hh) + ' و' + nMins(mm);
+  }
+
+  function qiblaDeg() {
+    var loc = prefs.loc || CITIES[0];
+    return window.Prayer.qibla(loc.lat, loc.lon);
+  }
+
+  function viewSalat() {
+    var t = todayTimes();
+    var nx = nextPrayer(t);
+    var loc = prefs.loc || CITIES[0];
+    var html = '<div class="card"><div class="row between" style="margin-bottom:8px">' +
+      '<div><div class="mini muted">المواقيت في</div><b>' + esc(loc.n) + '</b></div>' +
+      '<button class="btn sm ghost" data-act="pick-city">' + I('search') + ' تغيير المدينة</button></div>' +
+      '<div class="row between" style="margin-bottom:10px"><span class="mini muted">' + esc(t.dateLabel) + '</span>' +
+      '<span class="mini muted">' + esc(t.method) + '</span></div>' +
+      '<div class="nextp"><div class="mini">الصلاة الجاية</div><b>' + NAMES[nx.key] + ' ' + clockStr(nx.at) + '</b>' +
+      '<div class="mini" id="nxCount">' + untilStr(nx.inHours) + (nx.tomorrow ? ' (بكرة)' : '') + '</div></div>' +
+      '<div class="ptimes">';
+    ORDER.forEach(function (k) {
+      html += '<div class="ptime' + (k === nx.key ? ' on' : '') + '"><span>' + NAMES[k] + '</span><b>' + clockStr(t[k]) + '</b></div>';
+    });
+    html += '</div>' +
+      '<div class="mini muted" style="margin-top:10px">محسوبة على الموبايل بدون نت — طريقة ' + esc(window.Prayer.METHODS[(prefs.method || 'egypt')].name) + '.</div>' +
+      '</div>';
+
+    var qd = qiblaDeg();
+    html += '<div class="card center"><h2>' + I('target') + ' القبلة</h2>' +
+      '<div class="compass"><div class="needle" id="qNeedle" style="transform:rotate(' + qd + 'deg)">' +
+      '<span class="arrow"></span></div><div class="cdot"></div></div>' +
+      '<div class="mini" id="qInfo">القبلة على <span dir="ltr">' + Math.round(qd) + '&deg;</span> من الشمال</div>' +
+      '<div class="row" style="gap:8px;justify-content:center;margin-top:10px">' +
+      '<button class="btn sm gold" data-act="compass-on">شغّل البوصلة</button></div>' +
+      '<div class="mini muted" style="margin-top:10px;line-height:1.7">البوصلة بتقرأ حساس الموبايل. لو مشتغلتش أو قراءتها مش ثابتة، استخدم الزاوية المكتوبة فوق مع بوصلة عادية: خلي الشمال قصادك ولف الموبايل لحد الزاوية دي.</div>' +
+      '</div>' + CREDIT;
+    return html;
+  }
+
+  function startSalatTick() {
+    stopSalatTick();
+    salatTick = setInterval(function () {
+      var el = document.getElementById('nxCount');
+      if (!el) { stopSalatTick(); return; }
+      var t = todayTimes();
+      var nx = nextPrayer(t);
+      el.textContent = untilStr(nx.inHours) + (nx.tomorrow ? ' (بكرة)' : '');
+    }, 1000);
+  }
+  function stopSalatTick() { if (salatTick) { clearInterval(salatTick); salatTick = null; } }
+
+  /* البوصلة */
+  var compassHandler = null;
+  function onOrient(e) {
+    var h = null;
+    if (typeof e.webkitCompassHeading === 'number' && !isNaN(e.webkitCompassHeading)) h = e.webkitCompassHeading;
+    else if (e.absolute && typeof e.alpha === 'number') h = 360 - e.alpha;
+    else if (typeof e.alpha === 'number' && e.alpha !== null) h = 360 - e.alpha;
+    if (h === null) return;
+    compassData.heading = h; compassData.ok = true;
+    var qd = qiblaDeg();
+    var needle = document.getElementById('qNeedle');
+    var info = document.getElementById('qInfo');
+    if (needle) needle.style.transform = 'rotate(' + (qd - h) + 'deg)';
+    if (info) {
+      var diff = ((qd - h) % 360 + 540) % 360 - 180;
+      info.innerHTML = Math.abs(diff) < 6 ? 'أنت في اتجاه القبلة تقريبًا' : 'لف الموبايل ' + (diff > 0 ? 'يمين' : 'شمال') + ' <span dir="ltr">' + Math.round(Math.abs(diff)) + '&deg;</span>';
+    }
+  }
+  function startCompass() {
+    if (compassHandler) return;
+    compassHandler = onOrient;
+    if (window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === 'function') {
+      DeviceOrientationEvent.requestPermission().then(function (r) {
+        if (r === 'granted') window.addEventListener('deviceorientationabsolute', compassHandler, true) ||
+          window.addEventListener('deviceorientation', compassHandler, true);
+        else alert('الموبايل مش سامح بالوصول للحساسات. استخدم الزاوية المكتوبة.');
+      }).catch(function () { alert('مش قادر أشغل البوصلة. استخدم الزاوية المكتوبة.'); });
+      return;
+    }
+    if (!window.DeviceOrientationEvent) { alert('الموبايل ده مش فيه بوصلة. استخدم الزاوية المكتوبة.'); return; }
+    window.addEventListener('deviceorientationabsolute', compassHandler, true);
+    window.addEventListener('deviceorientation', compassHandler, true);
+    setTimeout(function () {
+      if (!compassData.ok) {
+        var info = document.getElementById('qInfo');
+        if (info) info.innerHTML = 'مفيش قراءة من حساس الموبايل — استخدم الزاوية <span dir="ltr">' + Math.round(qiblaDeg()) + '&deg;</span> مع بوصلة عادية.';
+      }
+    }, 1800);
+  }
+  function stopCompass() {
+    if (!compassHandler) return;
+    window.removeEventListener('deviceorientationabsolute', compassHandler, true);
+    window.removeEventListener('deviceorientation', compassHandler, true);
+    compassHandler = null; compassData.ok = false; compassData.heading = null;
+  }
+
+  function doGps() {
+    if (!navigator.geolocation) { alert('الموبايل مش بيدعم تحديد الموقع. اختار المدينة من القائمة.'); return; }
+    navigator.geolocation.getCurrentPosition(function (pos) {
+      prefs.loc = { n: 'موقعي', lat: pos.coords.latitude, lon: pos.coords.longitude };
+      savePrefs(); closeSheet(); render();
+    }, function () {
+      alert('مقدرتش أجيب موقعك. اختار المدينة من القائمة.');
+    }, { timeout: 12000, maximumAge: 600000 });
+  }
+
+  function citySheet() {
+    var html = '<h3>اختار المدينة</h3><input id="cq" placeholder="دور على مدينة" autocomplete="off"><div id="clist" style="max-height:52dvh;overflow:auto;margin-top:8px">';
+    CITIES.forEach(function (c, i) {
+      html += '<div class="surah" data-act="set-city" data-i="' + i + '"><div class="info"><b>' + esc(c.n) + '</b>' +
+        '<span>' + c.lat.toFixed(3) + ' ، ' + c.lon.toFixed(3) + '</span></div></div>';
+    });
+    html += '</div><div class="mini muted" style="margin-top:10px">أو استخدم موقع الموبايل:</div>' +
+      '<button class="btn sm block" style="margin-top:6px" data-act="use-gps">' + I('target') + ' حدد موقعي تلقائي</button>' +
+      '<div class="actions" style="margin-top:12px"><button class="btn ghost" data-act="close-about">إلغاء</button></div>';
+    return html;
+  }
+
+  /* ================= الرسم ================= */
+  var subLine = document.getElementById('subLine');
+  var playerEl = document.getElementById('player');
+
+  function render() {
+    document.querySelectorAll('#seg button').forEach(function (b) {
+      b.classList.toggle('on', b.dataset.view === view);
+    });
+    playerEl.hidden = view !== 'listen';
+    var v = document.getElementById('view');
+
+    if (view === 'read') {
+      v.classList.add('readmode');
+      v.innerHTML = window.MUSHAF_PAGE.view();
+      subLine.textContent = 'صفحة ' + window.MUSHAF_PAGE.arNum(window.MUSHAF_PAGE.page()) + ' · مصحف المدينة · بدون نت';
+      v.scrollTop = 0;
+      window.MUSHAF_PAGE.afterRender();
+    } else if (view === 'listen') {
+      v.classList.remove('readmode');
+      v.innerHTML = viewListen();
+      try {
+        var _sp = new URLSearchParams(location.search);
+        if (!window.LISTEN_FOLLOW.active() && _sp.get('lf') === '1') {
+          window.LISTEN_FOLLOW.start(reciterObj());
+          if (_sp.get('lfj')) window.LISTEN_FOLLOW.jumpTo(Number(_sp.get('lfj')));
+          v.innerHTML = viewListen();
+        }
+      } catch (e) {}
+      if (window.LISTEN_FOLLOW && window.LISTEN_FOLLOW.active()) window.LISTEN_FOLLOW.mount();
+      subLine.textContent = 'استماع · ' + (reciterObj() ? reciterObj().name : '');
+    } else if (view === 'tasmee') {
+      v.classList.remove('readmode');
+      v.innerHTML = viewTasmee();
+      subLine.textContent = 'تسميع · ' + surahMeta(ts.surah).ar;
+    } else {
+      v.classList.remove('readmode');
+      v.innerHTML = viewSalat();
+      subLine.textContent = 'مواقيت الصلاة · ' + (prefs.loc || CITIES[0]).n;
+      startSalatTick();
+    }
+    if (view !== 'salat') { stopSalatTick(); stopCompass(); }
+    var qi = document.getElementById('q');
+    if (qi) { qi.addEventListener('input', function () { q = this.value; render(); var n = document.getElementById('q'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }); }
+    var tsSel = document.getElementById('tsSurah');
+    if (tsSel) tsSel.addEventListener('change', function () { ts.surah = Number(this.value); ts.ayah = 1; ts.result = null; ts.typed = ''; ts.revealed = true; render(); });
+    var tsA = document.getElementById('tsAyah');
+    if (tsA) tsA.addEventListener('change', function () { ts.ayah = Number(this.value); ts.result = null; ts.typed = ''; ts.revealed = true; render(); });
+    var tsi = document.getElementById('tsInput');
+    if (tsi) tsi.addEventListener('input', function () { ts.typed = this.value; });
+  }
+
+  /* ================= الأحداث ================= */
+  document.getElementById('seg').addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-view]');
+    if (!b) return;
+    view = b.dataset.view;
+    if (view === 'read') openSurah = null;
+    if (view !== 'salat') { stopSalatTick(); stopCompass(); }
+    render();
+  });
+
+  document.getElementById('fontBtn').addEventListener('click', function () {
+    if (view === 'read' && window.MUSHAF_PAGE) { window.MUSHAF_PAGE.sizeUp(); return; }
+    prefs.font = ((prefs.font || 0) + 1) % 3;
+    savePrefs();
+  });
+
+  document.getElementById('view').addEventListener('click', function (e) {
+    var op = e.target.closest('[data-open]');
+    if (op) {
+      openSurah = Number(op.dataset.open);
+      prefs.lastSurah = openSurah;
+      savePrefs();
+      view = 'read';
+      render();
+      return;
+    }
+    var pl = e.target.closest('[data-play]');
+    if (pl) {
+      var n = Number(pl.dataset.play);
+      if (current && current.n === n) togglePlay();
+      else playSurah(n);
+      return;
+    }
+    var el = e.target.closest('[data-act]');
+    if (!el) return;
+    var act = el.dataset.act;
+    if (act === 'back-list') { openSurah = null; render(); return; }
+    if (act === 'toggle-tafsir') { prefs.tafsir = !prefs.tafsir; savePrefs(); render(); return; }
+    if (act === 'pick-reciter') { openSheet(pickerSheet('')); return; }
+    if (act === 'lf-start') {
+      if (window.APP_AUDIO) { try { window.APP_AUDIO.pause(); } catch (e) {} }
+      if (window.LISTEN_FOLLOW && window.LISTEN_FOLLOW.start(reciterObj())) { render(); }
+      else { render(); }
+      return;
+    }
+    if (act === 'lf-close') { window.LISTEN_FOLLOW.stop(); render(); return; }
+    if (act === 'lf-play') { window.LISTEN_FOLLOW.toggle(); return; }
+    if (act === 'lf-next') { window.LISTEN_FOLLOW.next(); return; }
+    if (act === 'lf-prev') { window.LISTEN_FOLLOW.prev(); return; }
+    if (act === 'lf-page-prev') { window.LISTEN_FOLLOW.pageBy(-1); return; }
+    if (act === 'lf-page-next') { window.LISTEN_FOLLOW.pageBy(1); return; }
+    if (act === 'lf-follow') {
+      var lfs = window.LISTEN_FOLLOW.state();
+      lfs.follow = true;
+      window.LISTEN_FOLLOW.jumpTo(lfs.vi);
+      window.LISTEN_FOLLOW.sync();
+      return;
+    }
+    if (act === 'tasmee-here') {
+      ts.surah = openSurah || 1; ts.ayah = 1; ts.result = null; ts.typed = ''; ts.revealed = true;
+      view = 'tasmee'; openSurah = null; render(); return;
+    }
+    if (act === 'ts-toggle') { ts.revealed = !ts.revealed; render(); return; }
+    if (act === 'ts-next') {
+      var list = ayahsOf(ts.surah);
+      ts.ayah = ts.ayah < list.length ? ts.ayah + 1 : 1;
+      ts.result = null; ts.typed = ''; ts.revealed = true; render(); return;
+    }
+    if (act === 'ts-check') {
+      ts.typed = (document.getElementById('tsInput') || {}).value || ts.typed;
+      ts.result = tasmeeResult();
+      render();
+      return;
+    }
+    if (act === 'ts-reset') { ts.result = null; ts.typed = ''; render(); return; }
+    if (act === 'pick-moshaf') {
+      var idx = Number(el.dataset.idx);
+      prefs.moshafIdx = idx; savePrefs(); closeSheet(); render(); return;
+    }
+    if (act === 'wird-set') { openSheet(wirdSheet()); return; }
+    if (act === 'wird-save') {
+      var w = wirdState();
+      var am = document.getElementById('wAmount');
+      var tm = document.getElementById('wTime');
+      var sm = document.getElementById('wSurah');
+      if (am) w.amount = Number(am.value) || 5;
+      if (tm) w.time = tm.value || '20:00';
+      if (sm) { w.s = Number(sm.value) || 1; w.a = 1; }
+      savePrefs(); closeSheet(); render(); return;
+    }
+    if (act === 'wird-open') {
+      var rr = wirdRange();
+      openSurah = rr.from.s;
+      view = 'read';
+      render();
+      var el2 = document.getElementById('ay-' + rr.from.a);
+      if (el2 && el2.scrollIntoView) el2.scrollIntoView({ block: 'center' });
+      return;
+    }
+    if (act === 'wird-done') { wirdComplete(); return; }
+    if (act === 'pick-city') { openSheet(citySheet()); return; }
+    if (act === 'set-city') {
+      var ci = Number(el.dataset.i);
+      if (CITIES[ci]) { prefs.loc = { n: CITIES[ci].n, lat: CITIES[ci].lat, lon: CITIES[ci].lon }; savePrefs(); closeSheet(); render(); }
+      return;
+    }
+    if (act === 'use-gps') { doGps(); return; }
+    if (act === 'compass-on') { startCompass(); return; }
+    if (act === 'about') {
+      openSheet('<h3>عن التطبيق</h3>' + aboutHTML() +
+        '<div class="actions" style="margin-top:14px"><button class="btn ghost" data-act="close-about">تمام</button></div>');
+      return;
+    }
+    if (act === 'close-about') { closeSheet(); return; }
+  });
+
+  /* ---------- اختيار القارئ ---------- */
+  function flatReciters(filter) {
+    var out = [];
+    RECITERS.forEach(function (r) {
+      r.moshaf.forEach(function (m, idx) {
+        out.push({ r: r, m: m, idx: idx });
+      });
+    });
+    if (filter) {
+      var f = filter.trim();
+      out = out.filter(function (x) {
+        return x.r.name.indexOf(f) !== -1 || (x.m.name || '').indexOf(f) !== -1;
+      });
+    }
+    return out;
+  }
+  function pickerSheet(filter) {
+    var list = flatReciters(filter);
+    var html = '<h3>اختار القارئ</h3>' +
+      '<input id="rq" placeholder="دور بالاسم (مثلاً الدوسري)" value="' + esc(filter) + '" autocomplete="off">' +
+      '<div class="mini muted" style="margin:8px 0 4px">' + nTilawa(list.length) + ' متاحة · كلها من mp3quran.net</div>' +
+      '<div id="rlist" style="max-height:52dvh;overflow:auto">';
+    list.slice(0, 400).forEach(function (x) {
+      var sel = x.r.id === prefs.reciterId && x.idx === prefs.moshafIdx;
+      html += '<div class="surah' + (sel ? ' active' : '') + '" data-act="pick-reciter-row" data-id="' + x.r.id + '" data-idx="' + x.idx + '">' +
+        (sel ? '<div class="no">✓</div>' : '') +
+        '<div class="info"><b>' + esc(x.r.name) + '</b><span>' + esc(moshafLabel(x.m)) + '</span></div>' +
+        '</div>';
+    });
+    if (!list.length) html += '<div class="mini muted">مفيش قارئ بالاسم ده</div>';
+    html += '</div><div class="actions" style="margin-top:12px"><button class="btn ghost" data-act="close-about">إلغاء</button></div>';
+    return html;
+  }
+
+  /* ---------- الشيت ---------- */
+  var sheetBack = document.getElementById('sheetBack');
+  var sheet = document.getElementById('sheet');
+  function openSheet(html) { sheet.innerHTML = html; sheetBack.classList.add('open'); }
+  function closeSheet() { sheetBack.classList.remove('open'); sheet.innerHTML = ''; }
+  sheetBack.addEventListener('click', function (e) { if (e.target === sheetBack) closeSheet(); });
+  sheet.addEventListener('input', function (e) {
+    if (e.target.id === 'cq') {
+      var cv = e.target.value.trim();
+      var box = document.getElementById('clist');
+      if (!box) return;
+      box.innerHTML = CITIES.map(function (c, i) {
+        if (cv && c.n.indexOf(cv) === -1) return '';
+        return '<div class="surah" data-act="set-city" data-i="' + i + '"><div class="info"><b>' + esc(c.n) + '</b>' +
+          '<span>' + c.lat.toFixed(3) + ' ، ' + c.lon.toFixed(3) + '</span></div></div>';
+      }).join('') || '<div class="mini muted">مفيش مدينة بالاسم ده</div>';
+      return;
+    }
+    if (e.target.id === 'rq') {
+      var val = e.target.value;
+      var pos = val.length;
+      openSheet(pickerSheet(val));
+      var nq = document.getElementById('rq');
+      if (nq) { nq.focus(); nq.setSelectionRange(pos, pos); }
+    }
+  });
+  sheet.addEventListener('click', function (e) {
+    var city = e.target.closest('[data-act="set-city"]');
+    if (city) {
+      var ci = Number(city.dataset.i);
+      if (CITIES[ci]) { prefs.loc = { n: CITIES[ci].n, lat: CITIES[ci].lat, lon: CITIES[ci].lon }; savePrefs(); closeSheet(); render(); }
+      return;
+    }
+    if (e.target.closest('[data-act="use-gps"]')) { doGps(); return; }
+    var row = e.target.closest('[data-act="pick-reciter-row"]');
+    if (row) {
+      prefs.reciterId = Number(row.dataset.id);
+      prefs.moshafIdx = Number(row.dataset.idx);
+      savePrefs(); closeSheet();
+      if (current) playSurah(current.n, true);
+      render();
+      return;
+    }
+    var el = e.target.closest('[data-act]');
+    if (!el) return;
+    if (el.dataset.act === 'close-about') closeSheet();
+    if (el.dataset.act === 'about') {
+      openSheet('<h3>عن التطبيق</h3>' + aboutHTML() +
+        '<div class="actions" style="margin-top:14px"><button class="btn ghost" data-act="close-about">تمام</button></div>');
+    }
+  });
+
+  /* ---------- التشغيل ---------- */
+  function playSurah(n, force) {
+    var s = surahMeta(n);
+    var url = urlFor(n);
+    if (!url) { setTitle('السورة دي مش متاحة على القارئ ده'); return; }
+    if (current && current.n === n && !force && audio.src) { togglePlay(); return; }
+    current = { n: n, name: s.ar };
+    document.getElementById('nowTitle').innerHTML = esc(s.ar) + '<small id="nowSub">' + esc(reciterObj().name) + '</small>';
+    audio.pause();
+    if (cached[url]) {
+      getBlobUrl(url).then(function (u) { audio.src = u; audio.play().catch(function () {}); });
+    } else {
+      audio.src = url;
+      audio.play().catch(function (e) { setTitle('مش قادر يشغل: ' + (e && e.message ? e.message : '')); });
+      cacheAudio(url);
+    }
+    updatePlayBtn();
+    render();
+  }
+  function getBlobUrl(url) {
+    if (blobUrls[url]) return Promise.resolve(blobUrls[url]);
+    return caches.open(CACHE).then(function (c) { return c.match(url); }).then(function (res) {
+      if (!res) return url;
+      return res.blob().then(function (b) { blobUrls[url] = URL.createObjectURL(b); return blobUrls[url]; });
+    }).catch(function () { return url; });
+  }
+  function cacheAudio(url) {
+    if (!('caches' in window) || cached[url] || pending[url]) return;
+    pending[url] = true;
+    fetch(url, { mode: 'cors' }).then(function (res) {
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return caches.open(CACHE).then(function (c) { return c.put(url, res); });
+    }).then(function () { cached[url] = true; pending[url] = false; render(); })
+      .catch(function () { pending[url] = false; });
+  }
+  function togglePlay() {
+    if (!current) { playSurah(1); return; }
+    if (audio.paused) audio.play().catch(function () {}); else audio.pause();
+  }
+  function updatePlayBtn() {
+    var b = document.getElementById('playBtn');
+    if (b) b.innerHTML = audio.paused ? I('play') : I('pause');
+  }
+  function setTitle(t) { var el = document.getElementById('nowSub'); if (el) el.textContent = t; }
+
+  audio.addEventListener('play', updatePlayBtn);
+  audio.addEventListener('pause', updatePlayBtn);
+  audio.addEventListener('timeupdate', function () {
+    var d = audio.duration || 0;
+    document.getElementById('seekFill').style.width = d ? ((audio.currentTime / d) * 100) + '%' : '0%';
+    document.getElementById('curTime').textContent = fmt(audio.currentTime);
+    document.getElementById('durTime').textContent = fmt(d);
+  });
+  audio.addEventListener('ended', function () {
+    if (current && current.n < 114) playSurah(current.n + 1); else updatePlayBtn();
+  });
+  audio.addEventListener('error', function () { setTitle('فيه مشكلة في التحميل — اتأكد من النت'); updatePlayBtn(); });
+
+  document.getElementById('playBtn').addEventListener('click', togglePlay);
+  document.getElementById('prevBtn').addEventListener('click', function () { if (current && current.n > 1) playSurah(current.n - 1); });
+  document.getElementById('nextBtn').addEventListener('click', function () { if (current && current.n < 114) playSurah(current.n + 1); });
+  document.getElementById('dlBtn').addEventListener('click', function () {
+    if (!current) { alert('اختار سورة الأول'); return; }
+    var url = urlFor(current.n);
+    if (!url) { alert('السورة دي مش متاحة على القارئ ده'); return; }
+    if (cached[url]) { alert('السورة متاحة بدون نت بالفعل'); return; }
+    setTitle('جاري التحميل...');
+    cacheAudio(url);
+    var iv = setInterval(function () {
+      if (cached[url]) { clearInterval(iv); setTitle('اتحملت — متاحة بدون نت'); render(); }
+    }, 500);
+  });
+  document.getElementById('seek').addEventListener('click', function (e) {
+    var r = this.getBoundingClientRect();
+    var x = e.clientX - r.left;
+    var pct = Math.max(0, Math.min(1, 1 - (x / r.width)));
+    if (audio.duration) audio.currentTime = pct * audio.duration;
+  });
+
+  if ('caches' in window) {
+    caches.open(CACHE).then(function (c) { return c.keys(); }).then(function (keys) {
+      keys.forEach(function (req) { cached[req.url] = true; });
+      if (view === 'listen') render();
+    }).catch(function () {});
+  }
+
+  document.querySelectorAll('[data-i]').forEach(function (el) { el.innerHTML = I(el.getAttribute('data-i')); });
+  updatePlayBtn();
+  render();
+  window.MU_REFRESH = function () { view = 'read'; render(); };
+  window.APP_SET_TASMEE_SURAH = function (n) {
+    ts.surah = Math.max(1, Math.min(114, Number(n) || 1));
+    ts.ayah = 1; ts.result = null; ts.typed = ''; ts.revealed = true;
+    view = 'tasmee';
+    render();
+  };
+})();

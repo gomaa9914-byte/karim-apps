@@ -210,12 +210,12 @@
 
   function panelHTML() {
     return '<div class="lf">' + barHTML() +
-      MP.pageBox(st.page, 'lfPage') +
       '<div class="mnav lf-pnav">' +
         '<button class="btn sm ghost" data-act="lf-page-prev">السابقة</button>' +
         '<span class="mpg">صفحة <b id="lfPg2">' + MP.arNum(st.page) + '</b> / ' + MP.arNum(604) + '</span>' +
         '<button class="btn sm ghost" data-act="lf-page-next">التالية</button>' +
       '</div>' +
+      MP.pageBox(st.page, 'lfPage') +
       '</div>';
   }
 

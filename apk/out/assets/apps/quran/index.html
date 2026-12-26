@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>نور القرآن</title>
+<link rel="icon" href="../../assets/icons/icon-192.png">
+<link rel="stylesheet" href="../../assets/css/app.css">
+<link rel="stylesheet" href="mushaf.css">
+<style>
+  .seg.four{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:10px 12px}
+  .seg.four button{padding:11px 3px;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .wird{border-color:rgba(233,185,73,.35);background:linear-gradient(160deg,rgba(233,185,73,.12),rgba(255,255,255,.03))}
+  .wird.done{border-color:rgba(126,217,87,.35);background:linear-gradient(160deg,rgba(126,217,87,.12),rgba(255,255,255,.03))}
+  .wird h2, .wird b{display:flex;align-items:center;gap:6px}
+  .wird .ico{width:17px;height:17px;color:var(--gold)}
+  .wird.done .ico{color:var(--green)}
+  /* مواقيت الصلاة */
+  .nextp{background:linear-gradient(150deg,rgba(233,185,73,.18),rgba(233,185,73,.04));border:1px solid rgba(233,185,73,.32);
+    border-radius:16px;padding:12px;text-align:center;margin-bottom:12px}
+  .nextp b{display:block;font-size:20px;color:#ffd875;margin:2px 0}
+  .ptimes{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .ptime{display:flex;align-items:center;justify-content:space-between;gap:8px;background:rgba(255,255,255,.05);
+    border:1px solid var(--line);border-radius:12px;padding:9px 11px;font-size:13px}
+  .ptime b{font-weight:800}
+  .ptime.on{background:rgba(233,185,73,.16);border-color:rgba(233,185,73,.45);color:#ffd875}
+  .compass{position:relative;width:min(220px,58vw);aspect-ratio:1;margin:8px auto 6px;border-radius:50%;
+    border:1px solid var(--line);background:radial-gradient(circle at 50% 50%,rgba(255,255,255,.06),rgba(255,255,255,.02))}
+  .compass .cdot{position:absolute;inset:0;border-radius:50%;display:grid;place-items:center;font-size:11px;color:var(--muted)}
+  .compass .cdot:before{content:'N';position:absolute;top:6px;left:50%;transform:translateX(-50%);color:var(--gold);font-weight:800}
+  .needle{position:absolute;inset:0;transition:transform .18s linear}
+  .needle .arrow{position:absolute;left:50%;top:50%;width:0;height:0;transform:translate(-50%,-100%);
+    border-left:9px solid transparent;border-right:9px solid transparent;border-bottom:74px solid #7ed957;filter:drop-shadow(0 0 6px rgba(126,217,87,.5))}
+  .needle:after{content:'';position:absolute;left:50%;top:50%;width:10px;height:10px;border-radius:50%;background:#ffd875;transform:translate(-50%,-50%)}
+  .search{padding:6px 12px 4px;flex:0 0 auto}
+  .search input{padding:11px 12px;font-size:14px}
+  .surah{
+    display:flex;align-items:center;gap:12px;padding:11px 12px;margin-bottom:7px;
+    background:var(--surface);border:1px solid var(--line);border-radius:14px;
+  }
+  .surah .no{
+    width:38px;height:38px;flex:0 0 38px;border-radius:11px;display:grid;place-items:center;
+    background:rgba(233,185,73,.14);color:#ffd875;font-weight:800;font-size:13px;
+  }
+  .surah .info{flex:1;min-width:0}
+  .surah .info b{display:block;font-size:16px}
+  .surah .info span{font-size:11.5px;color:var(--muted)}
+  .surah.active{border-color:rgba(233,185,73,.55);background:rgba(233,185,73,.10)}
+  .surah .off{font-size:11px;color:var(--green)}
+  .surah .play{width:40px;height:40px;flex:0 0 40px;border-radius:12px;border:0;background:rgba(255,255,255,.10);color:#fff;font-size:15px}
+  .player{
+    flex:0 0 auto;border-top:1px solid var(--line);background:rgba(6,28,25,.96);
+    padding:10px 12px calc(10px + env(safe-area-inset-bottom));
+  }
+  .player .line{display:flex;align-items:center;gap:10px}
+  .player .title{flex:1;min-width:0;font-size:13.5px;font-weight:700}
+  .player .title small{display:block;font-size:11px;color:var(--muted);font-weight:400}
+  .pbtn{width:44px;height:44px;flex:0 0 44px;border-radius:14px;border:0;font-size:16px;
+    background:rgba(255,255,255,.10);color:#fff}
+  .pbtn .ico{width:22px;height:22px;vertical-align:0}
+  .pbtn.main .ico{width:24px;height:24px}
+  .surah .play .ico{width:18px;height:18px;vertical-align:0}
+  .pbtn.main{background:linear-gradient(160deg,#f0c65e,#cf9a25);color:#241a05;font-size:18px}
+  .seek{height:22px;display:flex;align-items:center;cursor:pointer;margin-top:2px}
+  .seek .track{height:6px;background:rgba(0,0,0,.42);border-radius:999px;flex:1;overflow:hidden;box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
+  .seek .fill{height:100%;width:0;background:linear-gradient(90deg,#f0c65e,#7ed957);border-radius:999px}
+  .times{display:flex;justify-content:space-between;font-size:10.5px;color:var(--muted);margin-top:-2px}
+  .note{padding:10px 14px;font-size:11px;color:var(--muted);line-height:1.6}
+
+  /* القراءة */
+  .rhead{display:flex;align-items:center;gap:8px;margin:2px 0 10px}
+  .rhead .grow{font-size:13px;color:var(--muted)}
+  .mushaf{
+    background:rgba(255,255,255,.045);border:1px solid var(--line);border-radius:18px;
+    padding:16px 15px;line-height:2.5;text-align:justify;text-align-last:center;
+    font-family:"Noto Naskh Arabic","Traditional Arabic",serif;
+  }
+  .mushaf.f0{font-size:19px}
+  .mushaf.f1{font-size:23px}
+  .mushaf.f2{font-size:27px}
+  .mushaf .ay{display:inline}
+  .mushaf .num{
+    display:inline-grid;place-items:center;min-width:26px;height:26px;padding:0 5px;margin:0 3px;
+    border-radius:999px;background:rgba(233,185,73,.16);color:#ffd875;font-size:11.5px;
+    font-weight:800;line-height:1;vertical-align:middle;font-family:system-ui,sans-serif;
+  }
+  .mushaf .ay.hl{background:rgba(233,185,73,.13);border-radius:8px}
+  .mushaf.with-taf{line-height:2.1;text-align:right;text-align-last:right}
+  .ayblock{padding:10px 0;border-bottom:1px solid rgba(255,255,255,.07)}
+  .ayblock:last-child{border-bottom:0}
+  .ayblock .aytext{font-size:1em;line-height:2.2}
+  .ayblock .taf-lbl{font-size:11px;color:var(--gold);font-weight:700;margin-bottom:4px}
+  .ayblock .taf{font-family:"Segoe UI",Tahoma,sans-serif;font-size:12.5px;line-height:1.85;
+    color:var(--muted);margin-top:6px;background:rgba(255,255,255,.04);border-radius:10px;padding:9px 11px}
+  .nav2{display:flex;gap:8px;margin-top:14px}
+  .nav2 .btn{flex:1}
+
+  /* التسميع */
+  .ts-head{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+  .ts-head select{flex:1}
+  .ayah-box{
+    background:rgba(255,255,255,.045);border:1px solid var(--line);border-radius:16px;
+    padding:14px;margin-bottom:10px;font-family:'QHafs',"Noto Naskh Arabic",serif;
+    font-size:22px;line-height:2.3;text-align:center;min-height:76px;
+  }
+  .ayah-box.hidden-text{color:transparent;text-shadow:0 0 14px rgba(255,255,255,.35);user-select:none}
+  .ayah-box .w{display:inline-block;padding:0 1px;border-radius:5px}
+  .ayah-box .w.ok{color:#b9f5a5}
+  .ayah-box .w.bad{color:#ffb3b3;text-decoration:underline wavy rgba(255,107,107,.7)}
+  .ayah-box .w.miss{background:rgba(255,107,107,.16);color:#ffd0d0}
+  textarea.recite{min-height:110px;font-family:"Noto Naskh Arabic",Tahoma,serif;font-size:18px;line-height:1.9}
+  .score{display:flex;align-items:center;gap:10px;margin:10px 0}
+  .score .pct{font-size:26px;font-weight:900;color:#ffd875}
+  .score .bar{flex:1;height:9px;border-radius:999px;background:rgba(0,0,0,.3);overflow:hidden}
+  .score .bar > i{display:block;height:100%;background:linear-gradient(90deg,#f0c65e,#7ed957)}
+  .legend{display:flex;gap:12px;flex-wrap:wrap;font-size:11px;color:var(--muted);margin-top:8px}
+  .legend b{font-weight:700}
+
+  #view.readmode{overflow-y:auto;overscroll-behavior:contain;padding:8px 10px 6px;scroll-padding-bottom:60px}
+  .mlist{display:flex;flex-direction:column;gap:6px;max-height:62dvh;overflow:auto}
+  .mrow{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;
+    padding:11px 12px;border-radius:11px;border:1px solid var(--line);background:rgba(255,255,255,.05);
+    color:var(--text);font-size:13.5px;font-family:inherit;text-align:right}
+  .mrow.col{flex-direction:column;align-items:flex-start;gap:4px}
+  .mrow .muted{font-size:11.5px;color:var(--muted)}
+  .mres{font-family:'QHafs',serif;font-size:17px;line-height:1.9}
+  .mgrid{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;max-height:64dvh;overflow:auto;padding:2px}
+  .mgrid-b{padding:9px 2px;border-radius:9px;border:1px solid var(--line);background:rgba(255,255,255,.05);
+    color:var(--text);font-size:12px;font-family:inherit}
+  .mgrid-b.on{background:rgba(233,185,73,.22);border-color:rgba(233,185,73,.55);color:#ffd875;font-weight:700}
+  .tafitem{padding:10px 0;border-bottom:1px solid rgba(255,255,255,.08)}
+  .tafitem:last-child{border-bottom:0}
+  .tafitem .taf-ar{font-family:'QHafs',serif;font-size:17px;line-height:2;color:#f0e6cc;margin:4px 0 6px}
+  .tafitem .taf{color:#dfeee9;font-size:13px;line-height:1.9}
+  .adh-item{padding:10px 0;border-bottom:1px solid rgba(255,255,255,.08)}
+  .adh-item:last-child{border-bottom:0}
+  .adh-t{font-size:14.5px;line-height:2;color:#f2e9d4}
+  .adh-r{margin-top:6px;font-size:11.5px;color:#ffd875;background:rgba(233,185,73,.12);
+    border:1px solid rgba(233,185,73,.3);border-radius:9px;padding:6px 8px;text-align:center;cursor:pointer}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="hdr">
+    <div>
+      <h1>نور القرآن</h1>
+      <div class="sub" id="subLine">المصحف كامل على الموبايل · بدون نت</div>
+    </div>
+    <button class="btn sm ghost" id="fontBtn" aria-label="حجم الخط">أ+</button>
+  </header>
+
+  <nav class="seg four" id="seg">
+    <button data-view="read" class="on">قراءة</button>
+    <button data-view="listen">استماع</button>
+    <button data-view="tasmee">تسميع</button>
+    <button data-view="salat">الصلاة</button>
+  </nav>
+
+  <main class="scroll" id="view"></main>
+
+  <div class="player" id="player" hidden>
+    <div class="line">
+      <button class="pbtn" id="prevBtn" aria-label="السورة السابقة" data-i="prev"></button>
+      <button class="pbtn main" id="playBtn" aria-label="تشغيل" data-i="play"></button>
+      <button class="pbtn" id="nextBtn" aria-label="السورة اللي بعدها" data-i="next"></button>
+      <div class="title" id="nowTitle">اختار سورة<small id="nowSub"></small></div>
+      <button class="pbtn" id="dlBtn" aria-label="تحميل للسورة" data-i="download"></button>
+    </div>
+    <div class="seek" id="seek"><div class="track"><div class="fill" id="seekFill"></div></div></div>
+    <div class="times"><span id="curTime">0:00</span><span id="durTime">0:00</span></div>
+  </div>
+</div>
+
+<div class="sheet-back" id="sheetBack"><div class="sheet" id="sheet"></div></div>
+<script src="../../assets/js/icons.js"></script>
+<script src="data.js"></script>
+<script src="quran-data.js"></script>
+<script src="adhkar.js"></script>
+<script src="duas.js"></script>
+<script src="reciters.js"></script>
+<script src="prayer.js"></script>
+<script src="tafsir.js"></script>
+<script src="mushaf-page.js"></script>
+<script src="mushaf-ui.js"></script>
+  <script src="listen-follow.js"></script>
+  <script src="extras.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
