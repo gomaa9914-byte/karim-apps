@@ -183,8 +183,8 @@
 /* ---------- بحث السور وشريط قلب الصفحات ---------- */
 .msearch { margin: 0 0 8px; }
 #view.readmode .msearch {
-  position: sticky; top: 0; z-index: 20; padding: 4px 0 6px;
-  background: linear-gradient(180deg, #08231f 74%, rgba(8, 35, 31, .9));
+  position: sticky; top: 0; z-index: 20; padding: 8px 0 6px;
+  background: linear-gradient(180deg, #08231f 88%, rgba(8, 35, 31, .97));
 }
 .msq-wrap { position: relative; }
 .msq-in {
