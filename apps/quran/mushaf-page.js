@@ -231,14 +231,14 @@
     return { lines: lines, overflow: overflow, used: used, drift: drift };
   }
 
-  function fitPage(page, hostId, limit) {
+  function fitPage(page, hostId, limit, rows) {
     var host = document.getElementById(hostId || 'mushafPage');
     if (!host) return null;
     var cs = getComputedStyle(host);
     var avail = (host.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)) * 0.995;
-    // أكبر خط ممكن: محصور بالعرض (سطر ما يفيش) وبالارتفاع (15 سطر في ارتفاع الصفحة)
+    // أكبر خط ممكن: محصور بالعرض (سطر ما يفيش) وبالارتفاع (عدد سطور الصفحة)
     var innerH = host.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
-    var rowH = innerH / 15;
+    var rowH = innerH / (rows || 15);
     var factor = [0.88, 0.94, 1, 1.07, 1.14][st.size];
     if (factor == null) factor = 1;
     var cap = Math.floor((rowH / 1.06) * factor);
@@ -266,6 +266,11 @@
     if (!res) return;
     var html = '';
     var nLines = (page <= 2 && res.used) ? Math.max(1, Math.min(15, res.used)) : 15;
+    // صفحة قصيرة (١ و٢): نعيد القياس على عدد سطورها الفعلي بدل ما نكبّر الخط بتقدير
+    if (nLines < 15) {
+      var res2 = fitPage(page, hostId, limit, nLines);
+      if (res2) res = res2;
+    }
     for (var i = 0; i < nLines; i++) {
       var ln = res.lines[i];
       html += '<div class="mline' + (ln.length ? '' : ' empty') + '" data-line="' + (i + 1) + '">';
@@ -286,12 +291,6 @@
     }
     host.innerHTML = html;
     var size = res.size;
-    if (nLines < 12) {
-      var cs2 = getComputedStyle(host);
-      var innerH = host.clientHeight - parseFloat(cs2.paddingTop) - parseFloat(cs2.paddingBottom);
-      var capN = Math.floor((innerH / nLines) / 1.06);
-      size = Math.min(size * 1.45, 34, capN);
-    }
     host.style.fontSize = size + 'px';
     host.style.gridTemplateRows = 'repeat(' + nLines + ', minmax(0, 1fr))';
     host.dataset.fit = size;
