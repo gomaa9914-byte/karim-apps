@@ -182,7 +182,7 @@
   /* ---------- بناء أسطر الصفحة ---------- */
   var BASMALA = 'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ';
   // المسافة الطبيعية بين كلمتين (بالإيم). ثابتة: ممنوع تتوسع عشان تملا السطر
-  var GAP = 0.22;
+  var GAP = 0.24;
 
   function buildTokens(page) {
     var idx = verseAt(page);
@@ -343,6 +343,9 @@
       for (var pi = 0; pi < pts.length; pi++) points.push({ wi: wi, at: pts[pi] });
     }
     if (!points.length) return;
+    // لو السطر قصير أكتر من اللي الكشيدة تقدر تكمله (زي آخر سطر في السورة)
+    // نسيبه بعرضه الطبيعي في النص، مفيش تمديد
+    if (need > points.length * 3 * kashW) return;
     var counts = [];
     for (i = 0; i < points.length; i++) counts.push(0);
     var want = Math.min(points.length * 3, Math.round(need / kashW));
