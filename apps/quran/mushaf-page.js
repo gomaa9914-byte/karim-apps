@@ -182,7 +182,7 @@
   /* ---------- بناء أسطر الصفحة ---------- */
   var BASMALA = 'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ';
   // المسافة الطبيعية بين كلمتين (بالإيم). ثابتة: ممنوع تتوسع عشان تملا السطر
-  var GAP = 0.24;
+  var GAP = 0.22;
 
   function buildTokens(page) {
     var idx = verseAt(page);
@@ -263,6 +263,16 @@
         if (tok.line > cur) { cur = tok.line; curW = 0; }
       }
       var space = size * GAP;
+      // ميدالية رقم الآية ما تفضلش لوحدها في سطر: لو مش لاقية مكان، تنزل مع آخر كلمة
+      if (tok.type === 'num' && curW > 0 && curW + w + space > availWidth && cur < tok.lastLine) {
+        var pl = lines[cur - 1];
+        if (pl.length > 1 && pl[pl.length - 1].type === 'word') {
+          var moved = pl.pop();
+          cur++;
+          lines[cur - 1].push(moved);
+          curW = moved.w + space;
+        }
+      }
       if (curW > 0 && curW + w + space > availWidth && cur < tok.lastLine) {
         cur++; curW = 0;
       }
