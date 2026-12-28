@@ -135,6 +135,8 @@
   }
 
   /* ---------- بناء أسطر الصفحة ---------- */
+  var BASMALA = 'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ';
+
   function buildTokens(page) {
     var idx = verseAt(page);
     var tokens = [];
@@ -143,12 +145,14 @@
       var m = Q.m[vi];
       var s = m[0], a = m[1], ls = m[4], le = m[5];
       if (a === 1 && s > 1) {
+        var pageTop = (n === 0 && ls > 2);
         var hline = (n === 0) ? 1 : Math.max(1, ls - 1);
-        tokens.push({ type: 'header', surah: s, line: hline, ayah: null });
+        tokens.push({ type: 'header', surah: s, line: hline, ayah: null, pageTop: pageTop });
+        // سورة بتبدأ أول الصفحة: سطر اسم السورة، وتحته سطر البسملة لوحدها، زي المطبوع
+        if (pageTop) tokens.push({ type: 'basmala', surah: s, line: ls - 1 });
       }
       var ws = verseWords(vi);
       var ls2 = ls, le2 = le;
-      if (n === 0 && a === 1 && s > 1 && ls > 2) { ls2 = ls - 1; le2 = Math.max(ls2, le - 1); }
       for (var w = 0; w < ws.length; w++) {
         tokens.push({ type: 'word', html: ws[w], verse: vi, surah: s, ayah: a, line: ls2, lastLine: le2, first: w === 0 });
       }
@@ -165,6 +169,7 @@
     tokens.forEach(function (t, i) {
       var el = document.createElement('span');
       if (t.type === 'header') { el.className = 'mhdr-probe'; el.textContent = 'سورة'; }
+      else if (t.type === 'basmala') { el.className = 'mbasmala'; el.textContent = BASMALA; }
       else if (t.type === 'num') { el.className = 'mnum'; }
       else el.className = 'mw';
       el.innerHTML = t.type === 'word' ? t.html : el.innerHTML || esc(el.textContent);
@@ -197,7 +202,12 @@
       var w = widths[t * 2];
       if (tok.type === 'header') {
         if (lines[tok.line].length) { /* الصفحة فيها سطر جديد لسورة جديدة */ }
-        lines[tok.line - 1].push({ type: 'header', surah: tok.surah, w: availWidth });
+        lines[tok.line - 1].push({ type: 'header', surah: tok.surah, w: availWidth, pageTop: tok.pageTop });
+        cur = Math.max(cur, tok.line + 1); curW = 0;
+        continue;
+      }
+      if (tok.type === 'basmala') {
+        lines[tok.line - 1].push({ type: 'basmala', w: availWidth });
         cur = Math.max(cur, tok.line + 1); curW = 0;
         continue;
       }
@@ -221,20 +231,21 @@
     return { lines: lines, overflow: overflow, used: used, drift: drift };
   }
 
-  function fitPage(page, hostId) {
+  function fitPage(page, hostId, limit, rows) {
     var host = document.getElementById(hostId || 'mushafPage');
     if (!host) return null;
     var cs = getComputedStyle(host);
     var avail = (host.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)) * 0.995;
-    // أكبر خط ممكن: محصور بالعرض (سطر ما يفيش) وبالارتفاع (15 سطر في ارتفاع الصفحة)
+    // أكبر خط ممكن: محصور بالعرض (سطر ما يفيش) وبالارتفاع (عدد سطور الصفحة)
     var innerH = host.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
-    var rowH = innerH / 15;
+    var rowH = innerH / (rows || 15);
     var factor = [0.88, 0.94, 1, 1.07, 1.14][st.size];
     if (factor == null) factor = 1;
     var cap = Math.floor((rowH / 1.06) * factor);
     // بحث ثنائي على أكبر حجم مش بيطلع بره السطور المطبوعة
     var best = null;
     var lo = 11, hi = Math.min(cap, 64);
+    if (limit) hi = Math.min(hi, limit);
     while (lo <= hi) {
       var mid = (lo + hi) >> 1;
       var r = layoutPage(page, mid, avail);
@@ -247,39 +258,61 @@
     return best;
   }
 
-  function paintPage(page, hostId) {
+  function paintPage(page, hostId, limit, depth) {
     var host = document.getElementById(hostId || 'mushafPage');
     if (!host) return;
-    var res = fitPage(page, hostId);
+    depth = depth || 0;
+    var res = fitPage(page, hostId, limit);
     if (!res) return;
     var html = '';
     var nLines = (page <= 2 && res.used) ? Math.max(1, Math.min(15, res.used)) : 15;
+    // صفحة قصيرة (١ و٢): نعيد القياس على عدد سطورها الفعلي بدل ما نكبّر الخط بتقدير
+    if (nLines < 15) {
+      var res2 = fitPage(page, hostId, limit, nLines);
+      if (res2) res = res2;
+    }
     for (var i = 0; i < nLines; i++) {
       var ln = res.lines[i];
       html += '<div class="mline' + (ln.length ? '' : ' empty') + '" data-line="' + (i + 1) + '">';
       if (!ln.length) { html += '&nbsp;'; }
       else if (ln.length === 1 && ln[0].type === 'header') {
-        html += surahBand(ln[0].surah);
+        html += surahBand(ln[0].surah, !ln[0].pageTop);
+      } else if (ln.length === 1 && ln[0].type === 'basmala') {
+        html += '<span class="mbasmala">' + BASMALA + '</span>';
       } else {
         ln.forEach(function (t) {
           if (t.type === 'num') html += '<span class="mnum" data-v="' + t.v + '"><i>' + arNum(t.num) + '</i></span>';
           else if (t.type === 'word') html += '<span class="mw" data-v="' + t.v + '">' + t.html + '</span>';
-          else if (t.type === 'header') html += surahBand(t.surah);
+          else if (t.type === 'header') html += surahBand(t.surah, !t.pageTop);
+          else if (t.type === 'basmala') html += '<span class="mbasmala">' + BASMALA + '</span>';
         });
       }
       html += '</div>';
     }
     host.innerHTML = html;
     var size = res.size;
-    if (nLines < 12) size = Math.min(size * 1.45, 34);
     host.style.fontSize = size + 'px';
     host.style.gridTemplateRows = 'repeat(' + nLines + ', minmax(0, 1fr))';
     host.dataset.fit = size;
+    // حرس أخير: لو أي سطر طلع بره إطار الصفحة (خط لسه ما اتحملش مثلًا) نصغّر لحد ما يدخل
+    if (depth < 4) {
+      var over = 0;
+      var els = host.querySelectorAll('.mline');
+      for (var q = 0; q < els.length; q++) {
+        var d = els[q].scrollWidth - els[q].clientWidth;
+        if (d > over) over = d;
+      }
+      if (over > 1 && size > 11) {
+        var cw = host.clientWidth || 1;
+        var next = Math.max(11, Math.floor(size * cw / (cw + over)));
+        paintPage(page, hostId, next, depth + 1);
+      }
+    }
   }
 
-  function surahBand(s) {
+  function surahBand(s, withBasmala) {
     var meta = SURAHS[s - 1] || {};
-    var basmala = s === 1 || s === 9 ? '' : 'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ';
+    var basmala = (withBasmala !== false && s !== 1 && s !== 9) ? BASMALA : '';
     return '<span class="mband"><b>' + esc(meta.ar || ('سورة ' + s)) + '</b>' +
       (basmala ? '<i>' + basmala + '</i>' : '') + '</span>';
   }
@@ -371,7 +404,17 @@
     host.style.height = Math.max(240, Math.round(Math.min(avail, maxH))) + 'px';
   }
 
-  function afterRender() { sizePage(); paintPage(st.page); applyZoom(); bindStage(); }
+  function afterRender() {
+    sizePage(); paintPage(st.page); applyZoom(); bindStage();
+    // الخط لازم يكون محمّل قبل قياس الكلمات، وإلا القياس يطلع بالخط البديل والصفحة تفيض
+    if (document.fonts && document.fonts.load) {
+      try {
+        document.fonts.load('20px QHafs').then(function () {
+          if (document.getElementById('mushafPage')) { paintPage(st.page); applyZoom(); }
+        }, function () {});
+      } catch (e) {}
+    }
+  }
 
   function go(page) {
     st.page = Math.min(604, Math.max(1, page));
@@ -488,7 +531,8 @@
       if (isFocus()) { setFocus(false); return; }
       var stage = document.getElementById('rstage');
       var mid = stage ? stage.getBoundingClientRect().width / 2 : 0;
-      turn(t.clientX > (stage ? stage.getBoundingClientRect().left + mid : mid) ? 1 : -1);
+      // صفحة المصحف بتتقلب من الشمال لليمين: شمال = اللي بعدها، يمين = اللي قبلها
+      turn(t.clientX < (stage ? stage.getBoundingClientRect().left + mid : mid) ? 1 : -1);
     }
   }
   /* لو الجهاز ما بعتش لمس (ماوس/قلم) الدوسة بتتحسب من الكليك */
@@ -498,7 +542,7 @@
     var stage = document.getElementById('rstage');
     if (!stage) return;
     var rc = stage.getBoundingClientRect();
-    turn(e.clientX > rc.left + rc.width / 2 ? 1 : -1);
+    turn(e.clientX < rc.left + rc.width / 2 ? 1 : -1);
   }
   function bindStage() {
     var stage = document.getElementById('rstage');

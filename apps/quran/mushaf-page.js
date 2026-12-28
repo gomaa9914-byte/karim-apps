@@ -269,7 +269,7 @@
       var need = curW + w + (curW > 0 ? space : 0);
       if (need > availWidth + 0.5) overflow = true;
       if (cur > tok.lastLine) { overflow = true; cur = tok.lastLine; }
-      lines[cur - 1].push({ type: tok.type, html: tok.type === 'word' ? tok.html : null, num: tok.num, w: w, v: tok.verse });
+      lines[cur - 1].push({ type: tok.type, html: tok.type === 'word' ? tok.html : null, chars: tok.chars, num: tok.num, w: w, v: tok.verse });
       if (tok.type === 'word' && cur !== tok.line) drift++;
       curW = need;
     }

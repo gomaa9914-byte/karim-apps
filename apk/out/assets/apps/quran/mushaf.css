@@ -67,6 +67,15 @@
 .mband b { font-weight: 700; }
 .mband i { font-style: normal; font-size: .9em; color: #5a4410; }
 
+/* سطر البسملة لوحده أول السورة — زي المصحف المطبوع، من غير إطار */
+.mbasmala {
+  flex: 1 1 auto;
+  text-align: center;
+  font-size: .95em;
+  color: #5a4410;
+  white-space: nowrap;
+}
+
 /* ألوان التجويد */
 .tj-madd { color: #c2261c; }
 .tj-ghunnah { color: #1a7f37; }
