@@ -119,7 +119,7 @@
     for (var ci = 0; ci < text.length; ci++) {
       var ch = text[ci];
       if (ch === ' ') {
-        if (cur.length) { words.push(cur.join('')); cur = []; }
+        if (cur.length) { words.push(cur); cur = []; }
         continue;
       }
       while (si2 < spanList.length && spanList[si2][2] <= ci) si2++;
@@ -127,15 +127,62 @@
       if (si2 < spanList.length && spanList[si2][1] <= ci && ci < spanList[si2][2]) {
         cls = RULE_CLASS[Q.tr[spanList[si2][0]]] || null;
       }
-      if (cls) cur.push('<t class="tj-' + cls + '">' + esc(ch) + '</t>');
-      else cur.push(esc(ch));
+      cur.push({ c: ch, cls: cls || null });
     }
-    if (cur.length) words.push(cur.join(''));
+    if (cur.length) words.push(cur);
     return words;
+  }
+
+  /* ---------- الكشيدة: تمديد الوصلات جوّه الكلمة بدل توسيع المسافات ----------
+     المصحف المطبوع ما بيعدّلش المسافة بين الكلمات؛ بيمد الحرف المتصل باللي بعده.
+     هنا بنحسب مواضع الكشيدة الجايزة جوّه كل كلمة، وبعدين نضيف ـ (U+0640) عندها. */
+  var MARK_RE = /[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u08F0-\u08FF]/;
+  var LETTER_RE = /[\u0621-\u063A\u0641-\u064A\u066E\u066F\u0671-\u06D3\u06FA-\u06FF]/;
+  // حروف ما بتوصلش باللي بعدها
+  var NO_FWD_RE = /[\u0621\u0622\u0623\u0624\u0625\u0627\u0629\u062F\u0630\u0631\u0632\u0648\u0649\u0671\u06D5]/;
+  var ALEF_RE = /[\u0622\u0623\u0625\u0627\u0671]/;
+
+  function wordHTML(chars) {
+    var out = '';
+    for (var i = 0; i < chars.length; i++) {
+      var c = chars[i];
+      if (c.cls) out += '<t class="tj-' + c.cls + '">' + esc(c.c) + '</t>';
+      else out += esc(c.c);
+    }
+    return out;
+  }
+
+  /* مواضع الكشيدة: فهرس الحرف اللي بتتحط الكشيدة قبله */
+  function kashidaPoints(chars) {
+    var starts = [];
+    for (var i = 0; i < chars.length; i++) if (!MARK_RE.test(chars[i].c)) starts.push(i);
+    var pts = [];
+    for (var s = 0; s + 1 < starts.length; s++) {
+      var a = chars[starts[s]].c, b = chars[starts[s + 1]].c;
+      if (!LETTER_RE.test(a) || !LETTER_RE.test(b)) continue;
+      if (NO_FWD_RE.test(a)) continue;
+      if (b === '\u0621') continue;
+      // لا (لام + ألف) ربط إلزامي، الكشيدة بتكسره
+      if (a === '\u0644' && ALEF_RE.test(b)) continue;
+      pts.push(starts[s + 1]);
+    }
+    return pts;
+  }
+
+  function withKashida(chars, counts) {
+    var out = [];
+    for (var i = 0; i < chars.length; i++) {
+      var n = counts[i] || 0;
+      for (var k = 0; k < n; k++) out.push({ c: '\u0640', cls: i > 0 ? chars[i - 1].cls : null });
+      out.push(chars[i]);
+    }
+    return out;
   }
 
   /* ---------- بناء أسطر الصفحة ---------- */
   var BASMALA = 'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ';
+  // المسافة الطبيعية بين كلمتين (بالإيم). ثابتة: ممنوع تتوسع عشان تملا السطر
+  var GAP = 0.22;
 
   function buildTokens(page) {
     var idx = verseAt(page);
@@ -154,7 +201,7 @@
       var ws = verseWords(vi);
       var ls2 = ls, le2 = le;
       for (var w = 0; w < ws.length; w++) {
-        tokens.push({ type: 'word', html: ws[w], verse: vi, surah: s, ayah: a, line: ls2, lastLine: le2, first: w === 0 });
+        tokens.push({ type: 'word', chars: ws[w], html: wordHTML(ws[w]), verse: vi, surah: s, ayah: a, line: ls2, lastLine: le2, first: w === 0 });
       }
       tokens.push({ type: 'num', num: a, verse: vi, surah: s, ayah: a, line: le2, lastLine: le2 });
     }
@@ -215,14 +262,21 @@
         // الآية تبدأ على سطرها المطبوع
         if (tok.line > cur) { cur = tok.line; curW = 0; }
       }
-      var space = widths[t * 2 + 1];
-      if (curW > 0 && curW + w + space > availWidth && cur < tok.lastLine) {
+      var space = size * GAP;
+      // الميدالية بتتحسب مع آخر كلمة في الآية كوحدة واحدة، عشان ما تفضلش لوحدها في سطر
+      if (tok.type === 'num') continue;
+      var nx = tokens[t + 1];
+      var withNum = (tok.type === 'word' && nx && nx.type === 'num' && nx.verse === tok.verse);
+      var numW = withNum ? widths[(t + 1) * 2] : 0;
+      var wEff = w + (withNum ? space + numW : 0);
+      if (curW > 0 && curW + wEff + space > availWidth && cur < tok.lastLine) {
         cur++; curW = 0;
       }
-      var need = curW + w + (curW > 0 ? space : 0);
+      var need = curW + wEff + (curW > 0 ? space : 0);
       if (need > availWidth + 0.5) overflow = true;
       if (cur > tok.lastLine) { overflow = true; cur = tok.lastLine; }
-      lines[cur - 1].push({ type: tok.type, html: tok.type === 'word' ? tok.html : null, num: tok.num, w: w, v: tok.verse });
+      lines[cur - 1].push({ type: tok.type, html: tok.type === 'word' ? tok.html : null, chars: tok.chars, num: tok.num, w: w, v: tok.verse });
+      if (withNum) lines[cur - 1].push({ type: 'num', num: nx.num, w: numW, v: tok.verse });
       if (tok.type === 'word' && cur !== tok.line) drift++;
       curW = need;
     }
@@ -258,28 +312,124 @@
     return best;
   }
 
+  /* قياس مساحة رسمية جوّه الصفحة (مخفية) */
+  function probeBox(htmlStr, size, spaceW) {
+    var box = document.createElement('div');
+    box.className = 'mmeasure';
+    box.style.fontSize = size + 'px';
+    box.style.display = 'flex';
+    box.style.alignItems = 'center';
+    box.style.gap = spaceW + 'px';
+    box.innerHTML = htmlStr;
+    document.body.appendChild(box);
+    var w = box.getBoundingClientRect().width;
+    document.body.removeChild(box);
+    return w;
+  }
+
+  /* عرض كشيدة واحدة على الحجم الحالي */
+  function kashidaWidth(size) {
+    var w = probeBox('<span class="mw">بِسْـمِ</span>', size, 0) - probeBox('<span class="mw">بِسْمِ</span>', size, 0);
+    return w > 0.5 ? w : size * 0.35;
+  }
+
+  /* تمديد سطر بالكشيدة لحد ما يقرب من عرض الصفحة — من غير أي تغيير في المسافات */
+  function fillLine(line, size, avail, spaceW, kashW) {
+    var words = [], nat = 0, i;
+    for (i = 0; i < line.length; i++) {
+      nat += line[i].w;
+      if (line[i].type === 'word') words.push(line[i]);
+    }
+    nat += spaceW * Math.max(0, line.length - 1);
+    var target = avail - 2;
+    var need = target - nat;
+    if (need < 3) return;
+    var points = [];
+    for (var wi = 0; wi < words.length; wi++) {
+      var pts = kashidaPoints(words[wi].chars);
+      for (var pi = 0; pi < pts.length; pi++) points.push({ wi: wi, at: pts[pi] });
+    }
+    if (!points.length) return;
+    // لو السطر قصير أكتر من اللي الكشيدة تقدر تكمله (زي آخر سطر في السورة)
+    // نسيبه بعرضه الطبيعي في النص، مفيش تمديد
+    if (need > points.length * 3 * kashW) return;
+    var counts = [];
+    for (i = 0; i < points.length; i++) counts.push(0);
+    var want = Math.min(points.length * 3, Math.round(need / kashW));
+    if (want < 1) return;
+    for (i = 0; i < want; i++) counts[i % counts.length]++;
+
+    function render() {
+      for (var w2 = 0; w2 < words.length; w2++) {
+        var map = {};
+        for (var p2 = 0; p2 < points.length; p2++) if (points[p2].wi === w2) map[points[p2].at] = counts[p2];
+        words[w2].html = wordHTML(withKashida(words[w2].chars, map));
+      }
+      var parts = [];
+      for (var l2 = 0; l2 < line.length; l2++) {
+        var t2 = line[l2];
+        if (t2.type === 'num') parts.push('<span class="mnum"><i>' + arNum(t2.num) + '</i></span>');
+        else if (t2.type === 'word') parts.push('<span class="mw">' + t2.html + '</span>');
+      }
+      return parts.join('');
+    }
+
+    var html = render();
+    var w = probeBox(html, size, spaceW);
+    var round = 0;
+    while (round++ < 3) {
+      var resid = target - w;
+      if (Math.abs(resid) <= Math.max(1.5, kashW * 0.5)) break;
+      var dir = resid > 0 ? 1 : -1;
+      var steps = Math.max(1, Math.round(Math.abs(resid) / kashW));
+      var changed = 0;
+      for (var s2 = 0; s2 < steps; s2++) {
+        for (var q = 0; q < counts.length; q++) {
+          var qi = (s2 + q) % counts.length;
+          if (dir > 0 ? counts[qi] < 3 : counts[qi] > 0) { counts[qi] += dir; changed++; break; }
+        }
+      }
+      if (!changed) break;
+      html = render();
+      w = probeBox(html, size, spaceW);
+    }
+    var guard = 0;
+    while (w > target + 0.5 && guard++ < 14) {
+      for (var r2 = counts.length - 1; r2 >= 0; r2--) if (counts[r2] > 0) { counts[r2]--; break; }
+      html = render();
+      w = probeBox(html, size, spaceW);
+    }
+  }
+
   function paintPage(page, hostId, limit, depth) {
     var host = document.getElementById(hostId || 'mushafPage');
     if (!host) return;
     depth = depth || 0;
     var res = fitPage(page, hostId, limit);
     if (!res) return;
+    var size = res.size;
+    var spaceW = Math.round(size * GAP * 100) / 100;
+    var kashW = kashidaWidth(size);
     var html = '';
     var nLines = (page <= 2 && res.used) ? Math.max(1, Math.min(15, res.used)) : 15;
     // صفحة قصيرة (١ و٢): نعيد القياس على عدد سطورها الفعلي بدل ما نكبّر الخط بتقدير
     if (nLines < 15) {
       var res2 = fitPage(page, hostId, limit, nLines);
       if (res2) res = res2;
+      size = res.size;
+      spaceW = Math.round(size * GAP * 100) / 100;
+      kashW = kashidaWidth(size);
     }
     for (var i = 0; i < nLines; i++) {
       var ln = res.lines[i];
-      html += '<div class="mline' + (ln.length ? '' : ' empty') + '" data-line="' + (i + 1) + '">';
+      html += '<div class="mline' + (ln.length ? '' : ' empty') + '" data-line="' + (i + 1) + '" style="gap:' + spaceW + 'px">';
       if (!ln.length) { html += '&nbsp;'; }
       else if (ln.length === 1 && ln[0].type === 'header') {
         html += surahBand(ln[0].surah, !ln[0].pageTop);
       } else if (ln.length === 1 && ln[0].type === 'basmala') {
         html += '<span class="mbasmala">' + BASMALA + '</span>';
       } else {
+        fillLine(ln, size, res.avail, spaceW, kashW);
         ln.forEach(function (t) {
           if (t.type === 'num') html += '<span class="mnum" data-v="' + t.v + '"><i>' + arNum(t.num) + '</i></span>';
           else if (t.type === 'word') html += '<span class="mw" data-v="' + t.v + '">' + t.html + '</span>';
@@ -290,7 +440,6 @@
       html += '</div>';
     }
     host.innerHTML = html;
-    var size = res.size;
     host.style.fontSize = size + 'px';
     host.style.gridTemplateRows = 'repeat(' + nLines + ', minmax(0, 1fr))';
     host.dataset.fit = size;
