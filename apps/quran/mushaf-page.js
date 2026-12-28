@@ -263,23 +263,20 @@
         if (tok.line > cur) { cur = tok.line; curW = 0; }
       }
       var space = size * GAP;
-      // ميدالية رقم الآية ما تفضلش لوحدها في سطر: لو مش لاقية مكان، تنزل مع آخر كلمة
-      if (tok.type === 'num' && curW > 0 && curW + w + space > availWidth && cur < tok.lastLine) {
-        var pl = lines[cur - 1];
-        if (pl.length > 1 && pl[pl.length - 1].type === 'word') {
-          var moved = pl.pop();
-          cur++;
-          lines[cur - 1].push(moved);
-          curW = moved.w + space;
-        }
-      }
-      if (curW > 0 && curW + w + space > availWidth && cur < tok.lastLine) {
+      // الميدالية بتتحسب مع آخر كلمة في الآية كوحدة واحدة، عشان ما تفضلش لوحدها في سطر
+      if (tok.type === 'num') continue;
+      var nx = tokens[t + 1];
+      var withNum = (tok.type === 'word' && nx && nx.type === 'num' && nx.verse === tok.verse);
+      var numW = withNum ? widths[(t + 1) * 2] : 0;
+      var wEff = w + (withNum ? space + numW : 0);
+      if (curW > 0 && curW + wEff + space > availWidth && cur < tok.lastLine) {
         cur++; curW = 0;
       }
-      var need = curW + w + (curW > 0 ? space : 0);
+      var need = curW + wEff + (curW > 0 ? space : 0);
       if (need > availWidth + 0.5) overflow = true;
       if (cur > tok.lastLine) { overflow = true; cur = tok.lastLine; }
       lines[cur - 1].push({ type: tok.type, html: tok.type === 'word' ? tok.html : null, chars: tok.chars, num: tok.num, w: w, v: tok.verse });
+      if (withNum) lines[cur - 1].push({ type: 'num', num: nx.num, w: numW, v: tok.verse });
       if (tok.type === 'word' && cur !== tok.line) drift++;
       curW = need;
     }
