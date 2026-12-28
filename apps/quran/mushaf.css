@@ -24,7 +24,7 @@
   min-height: 0;
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: center;   /* السطر بيقف في النص بعرضه الطبيعي، مفيش تمديد للمسافات */
   gap: 0;
   white-space: nowrap;
   overflow: hidden;
