@@ -327,7 +327,7 @@
       var row2 = data[r];
       if (!row2) continue;
       var toks = lines[r];
-      if (row2[0] === 'h') { toks.push({ type: 'header', surah: row2[1], w: avail }); used = r + 1; continue; }
+      if (row2[0] === 'h') { toks.push({ type: 'header', surah: row2[1], pageTop: true, w: avail }); used = r + 1; continue; }
       if (row2[0] === 'b') { toks.push({ type: 'basmala', w: avail }); used = r + 1; continue; }
       centered[r] = row2[1] ? 1 : 0;
       var total = 0;
