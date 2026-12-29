@@ -27,7 +27,7 @@ public class MainActivity extends Activity {
     static final String[] FILES = {
         "apps/quran/index.html", "apps/quran/app.js", "apps/quran/data.js",
         "apps/quran/prayer.js", "apps/quran/reciters.js", "apps/quran/tafsir.js",
-        "apps/quran/mushaf-page.js", "apps/quran/mushaf-ui.js", "apps/quran/mushaf.css",
+        "apps/quran/mushaf-lines.js", "apps/quran/mushaf-page.js", "apps/quran/mushaf-ui.js", "apps/quran/mushaf.css",
         "apps/quran/quran-data.js", "apps/quran/adhkar.js", "apps/quran/duas.js",
         "apps/quran/extras.js", "apps/quran/listen-follow.js", "apps/quran/icons.js",
         "apps/quran/fonts/UthmanicHafs.woff2",

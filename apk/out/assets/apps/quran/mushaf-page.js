@@ -285,6 +285,72 @@
     return { lines: lines, overflow: overflow, used: used, drift: drift };
   }
 
+  /* ---------- الأسطر من بيانات QUL المطبوعة (mushaf-lines.js) ---------- */
+  var ML = window.MLAYOUT || null;
+
+  function measureMany(htmls, size) {
+    if (!htmls.length) return [];
+    var box = document.createElement('div');
+    box.className = 'mmeasure';
+    box.style.fontSize = size + 'px';
+    box.innerHTML = htmls.map(function (h) { return '<span class="mw">' + h + '</span>'; }).join('');
+    document.body.appendChild(box);
+    var kids = box.children, out = [];
+    for (var i = 0; i < kids.length; i++) out.push(kids[i].getBoundingClientRect().width);
+    document.body.removeChild(box);
+    return out;
+  }
+
+  function layoutFromData(page, size, avail) {
+    var data = ML && ML[page];
+    if (!data) return null;
+    // 1) نجمع كل الكلمات اللي في الصفحة ونقيسها مرة واحدة
+    var htmls = [], keys = {}, order = [];
+    for (var i = 0; i < data.length; i++) {
+      var row = data[i];
+      if (!row || row[0] !== 'a') continue;
+      for (var g = 0; g < row[2].length; g++) {
+        var seg = row[2][g], vi = seg[0], ws = verseWords(vi);
+        for (var w = seg[1]; w <= seg[2]; w++) {
+          if (!ws[w]) continue;
+          var key = vi + ':' + w;
+          if (!(key in keys)) { keys[key] = htmls.length; htmls.push(wordHTML(ws[w])); order.push([vi, w]); }
+        }
+      }
+    }
+    var widths = measureMany(htmls, size);
+    var medW = measureMany(['<span class="mnum"><i>' + arNum(1) + '</i></span>'], size)[0] || size;
+    // 2) نبني الأسطر بالترتيب المطبوع
+    var lines = [], centered = [], used = 0, overflow = false, space = size * GAP;
+    for (var l = 0; l < 15; l++) { lines.push([]); centered.push(0); }
+    for (var r = 0; r < data.length && r < 15; r++) {
+      var row2 = data[r];
+      if (!row2) continue;
+      var toks = lines[r];
+      if (row2[0] === 'h') { toks.push({ type: 'header', surah: row2[1], pageTop: true, w: avail }); used = r + 1; continue; }
+      if (row2[0] === 'b') { toks.push({ type: 'basmala', w: avail }); used = r + 1; continue; }
+      centered[r] = row2[1] ? 1 : 0;
+      var total = 0;
+      for (var g2 = 0; g2 < row2[2].length; g2++) {
+        var seg2 = row2[2][g2], vi2 = seg2[0], ws2 = verseWords(vi2);
+        for (var w2 = seg2[1]; w2 <= seg2[2]; w2++) {
+          var k2 = keys[vi2 + ':' + w2];
+          if (k2 === undefined || !ws2[w2]) continue;
+          var ww = widths[k2];
+          toks.push({ type: 'word', chars: ws2[w2], html: htmls[k2], w: ww, v: vi2 });
+          total += ww + (toks.length > 1 ? space : 0);
+        }
+        if (seg2[3]) {
+          toks.push({ type: 'num', num: Q.m[vi2][1], w: medW, v: vi2 });
+          total += medW + space;
+        }
+      }
+      if (total > avail + 0.5) overflow = true;
+      if (toks.length) used = r + 1;
+    }
+    return { lines: lines, centered: centered, overflow: overflow, used: used, fromData: true };
+  }
+
   function fitPage(page, hostId, limit, rows) {
     var host = document.getElementById(hostId || 'mushafPage');
     if (!host) return null;
@@ -300,13 +366,15 @@
     var best = null;
     var lo = 11, hi = Math.min(cap, 64);
     if (limit) hi = Math.min(hi, limit);
+    var useData = !!(ML && ML[page]);
     while (lo <= hi) {
       var mid = (lo + hi) >> 1;
-      var r = layoutPage(page, mid, avail);
+      var r = useData ? layoutFromData(page, mid, avail) : layoutPage(page, mid, avail);
+      if (!r) r = layoutPage(page, mid, avail);
       if (r.overflow) { hi = mid - 1; }
       else { r.size = mid; best = r; lo = mid + 1; }
     }
-    if (!best) { best = layoutPage(page, 11, avail); best.size = 11; }
+    if (!best) { best = useData ? layoutFromData(page, 11, avail) : layoutPage(page, 11, avail); if (!best) best = layoutPage(page, 11, avail); best.size = 11; }
     best.avail = avail;
     try { host.dataset.dbg = 'avail=' + Math.round(avail) + ' size=' + best.size + ' used=' + best.used + ' ovf=' + best.overflow + ' drift=' + (best.drift || 0) + ' cap=' + cap; } catch (e) {}
     return best;
@@ -411,9 +479,9 @@
     var spaceW = Math.round(size * GAP * 100) / 100;
     var kashW = kashidaWidth(size);
     var html = '';
-    var nLines = (page <= 2 && res.used) ? Math.max(1, Math.min(15, res.used)) : 15;
+    var nLines = res.fromData ? Math.max(1, Math.min(15, res.used || 15)) : ((page <= 2 && res.used) ? Math.max(1, Math.min(15, res.used)) : 15);
     // صفحة قصيرة (١ و٢): نعيد القياس على عدد سطورها الفعلي بدل ما نكبّر الخط بتقدير
-    if (nLines < 15) {
+    if (nLines < 15 && !res.fromData) {
       var res2 = fitPage(page, hostId, limit, nLines);
       if (res2) res = res2;
       size = res.size;
@@ -429,7 +497,8 @@
       } else if (ln.length === 1 && ln[0].type === 'basmala') {
         html += '<span class="mbasmala">' + BASMALA + '</span>';
       } else {
-        fillLine(ln, size, res.avail, spaceW, kashW);
+        // السطور اللي المطبوع بيوسّطها (زي بسملة الفاتحة) تفضل بعرضها الطبيعي في النص
+        if (!(res.centered && res.centered[i])) fillLine(ln, size, res.avail, spaceW, kashW);
         ln.forEach(function (t) {
           if (t.type === 'num') html += '<span class="mnum" data-v="' + t.v + '"><i>' + arNum(t.num) + '</i></span>';
           else if (t.type === 'word') html += '<span class="mw" data-v="' + t.v + '">' + t.html + '</span>';
