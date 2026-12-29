@@ -314,6 +314,7 @@
     }
     return prev[m];
   }
+  function skel(w) { return w.replace(/[اويا]/g, ''); }   /* حروف المد بتتكتب وبتتشال، مش فرق تسميع */
   function alignEar(ref, usr) {
     var n = ref.length, m = usr.length, i, j;
     var cost = [], back = [];
@@ -323,6 +324,7 @@
     for (i = 1; i <= n; i++) {
       for (j = 1; j <= m; j++) {
         var d = lev(ref[i - 1], usr[j - 1]);
+        if (d && skel(ref[i - 1]) === skel(usr[j - 1])) d = 0;
         var best = cost[i - 1][j - 1] + (d === 0 ? 0 : (d <= 1 ? 1 : 2)), b = 0;
         if (cost[i - 1][j] + 1 < best) { best = cost[i - 1][j] + 1; b = 1; }
         if (cost[i][j - 1] + 1 < best) { best = cost[i][j - 1] + 1; b = 2; }
@@ -335,6 +337,7 @@
       var step = (i > 0 && j > 0) ? back[i][j] : (i > 0 ? 1 : 2);
       if (step === 0) {
         var d2 = lev(ref[i - 1], usr[j - 1]);
+        if (d2 && skel(ref[i - 1]) === skel(usr[j - 1])) d2 = 0;
         marks.unshift(d2 === 0 ? 'ok' : (d2 <= 1 ? 'near' : 'miss'));
         i--; j--;
       } else if (step === 1) { marks.unshift('miss'); i--; }
