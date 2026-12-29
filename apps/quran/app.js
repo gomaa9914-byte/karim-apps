@@ -25,6 +25,15 @@
   var q = '';
   var ts = { surah: 1, ayah: 1, revealed: true, result: null, mode: 'typed', heard: '' };
   var ear = { rec: null, listening: false, final: '', interim: '' };
+
+  /* لينك من التطبيق المثبّت: يفتح تبويب التسميع على وضع السمع في كروم */
+  try {
+    var _qe = new URLSearchParams(location.search);
+    if (_qe.get('ear') === '1') { view = 'tasmee'; ts.mode = 'ear'; }
+    var _es = Number(_qe.get('s')), _ea = Number(_qe.get('a'));
+    if (_es >= 1 && _es <= 114) ts.surah = _es;
+    if (_ea >= 1) ts.ayah = _ea;
+  } catch (e) {}
   var current = null;
   var cached = {};
   var blobUrls = {};
@@ -366,9 +375,21 @@
   function earStop() {
     if (ear.rec) { try { ear.rec.stop(); } catch (e) {} }
   }
+  /* التعرف على الكلام مش موجود في WebView بتاع أندرويد: بنفتح نفس الصفحة في كروم */
+  function hasSR() { return !!(window.SpeechRecognition || window.webkitSpeechRecognition); }
+  function hasBridge() { return !!(window.NoorApp && window.NoorApp.openInChrome); }
+  function earUrl() {
+    return 'https://gomaa9914-byte.github.io/karim-apps/apps/quran/index.html' +
+      '?view=tasmee&ear=1&s=' + ts.surah + '&a=' + ts.ayah;
+  }
+  function openInChrome() {
+    var url = earUrl();
+    if (hasBridge()) { try { window.NoorApp.openInChrome(url); return; } catch (e) {} }
+    try { window.open(url, '_blank'); } catch (e) {}
+  }
   function earStart() {
     var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SR) { toast('المتصفح ده مش بيدعم التعرف على الكلام'); return; }
+    if (!SR) { toast('المتصفح ده مش بيدعم التعرف على الكلام'); render(); return; }
     earStop();
     var rec = new SR();
     rec.lang = 'ar-SA';
@@ -458,6 +479,16 @@
       html += '<div class="row" style="gap:8px">' +
         '<button class="btn gold grow" data-act="ts-check">' + I('check') + ' صحّح</button>' +
         '<button class="btn ghost" data-act="ts-reset">مسح</button></div>';
+    } else if (!hasSR()) {
+      html += '<div class="ayah-box" style="min-height:44px;line-height:1.9;font-size:15px">' +
+        'المتصفح اللي جوه التطبيق مش بيدعم التعرف على الكلام.<br>' +
+        'التسميع بالسمع بيشتغل في كروم.</div>';
+      if (hasBridge()) {
+        html += '<div class="row" style="gap:8px;margin-bottom:10px">' +
+          '<button class="btn gold grow" data-act="ts-chrome">افتح التسميع بالسمع في كروم</button></div>';
+      } else {
+        html += '<div class="mini muted" style="margin-bottom:10px">افتح الصفحة دي في كروم وهتلاقي الزر شغال.</div>';
+      }
     } else {
       if (ear.listening) {
         html += '<div class="row" style="gap:8px;margin-bottom:10px">' +
@@ -920,6 +951,7 @@
     if (act === 'ts-mode-typed') { earStop(); ear.listening = false; ts.mode = 'typed'; render(); return; }
     if (act === 'ts-mode-ear') { ts.mode = 'ear'; ts.result = null; ts.typed = ''; render(); return; }
     if (act === 'ts-listen') { earStart(); return; }
+    if (act === 'ts-chrome') { openInChrome(); return; }
     if (act === 'ts-stop') { earStop(); return; }
     if (act === 'ts-check') {
       ts.typed = (document.getElementById('tsInput') || {}).value || ts.typed;

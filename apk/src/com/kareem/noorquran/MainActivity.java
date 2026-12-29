@@ -1,7 +1,11 @@
 package com.kareem.noorquran;
 
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
+import android.content.Intent;
+import android.net.Uri;
 import android.os.Bundle;
+import android.webkit.JavascriptInterface;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
@@ -68,10 +72,40 @@ public class MainActivity extends Activity {
             }
         });
         web.setWebChromeClient(new WebChromeClient());
+        web.addJavascriptInterface(new ChromeBridge(), "NoorApp");
         web.loadUrl("https://" + HOST + "/" + ENTRY);
         setContentView(web);
 
         new Thread(new Runnable() { public void run() { checkForUpdate(); } }).start();
+    }
+
+    /* التعرف على الكلام مش موجود في WebView: الصفحة بتطلب مننا نفتح نفسها في كروم */
+    public class ChromeBridge {
+        @JavascriptInterface
+        public void openInChrome(final String url) {
+            runOnUiThread(new Runnable() { public void run() { openExternal(url); } });
+        }
+    }
+
+    private void openExternal(String url) {
+        try {
+            Uri u = Uri.parse(url == null ? "" : url);
+            if (!"https".equals(u.getScheme()) || u.getHost() == null
+                    || !u.getHost().equals("gomaa9914-byte.github.io")) return;
+            Intent i = new Intent(Intent.ACTION_VIEW, u);
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            i.setPackage("com.android.chrome");
+            try {
+                startActivity(i);
+            } catch (ActivityNotFoundException e) {
+                Intent g = new Intent(Intent.ACTION_VIEW, u);
+                Intent chooser = Intent.createChooser(g, "افتح في المتصفح");
+                chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(chooser);
+            }
+        } catch (Exception e) {
+            // مفيش متصفح أو لينك غلط: نسيب التطبيق زي ما هو
+        }
     }
 
     private WebResourceResponse serve(String path) {
