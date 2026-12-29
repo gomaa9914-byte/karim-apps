@@ -424,15 +424,6 @@
     ear.rec = rec; ear.listening = true; render();
   }
 
-  /* للتجربة الآلية: تمرير نص اللي «سمعه» المتصفح من غير ميكروفون */
-  window.TSAMEE_FEED = function (text) {
-    ts.mode = 'ear';
-    ts.heard = String(text || '');
-    ts.result = ts.heard ? earResult() : null;
-    render();
-  };
-  window.TSAMEE_STATE = function () { return { mode: ts.mode, heard: ts.heard, result: ts.result, surah: ts.surah, ayah: ts.ayah }; };
-
   function viewTasmee() {
     var ayahs = ayahsOf(ts.surah);
     if (ts.ayah > ayahs.length) ts.ayah = 1;
