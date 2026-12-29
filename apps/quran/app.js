@@ -292,9 +292,9 @@
   function tasmeeResult() {
     var ayahs = ayahsOf(ts.surah);
     var text = ayahs[ts.ayah - 1] || '';
-    var refWords = tokenize(text);
+    var refWords = [], refNorm = [];
+    tokenize(text).forEach(function (w) { var n = normWord(w); if (n) { refWords.push(w); refNorm.push(n); } });
     var usrWords = tokenize(ts.typed || '');
-    var refNorm = refWords.map(normWord);
     var usrNorm = usrWords.map(normWord);
     var a = align(refNorm, usrNorm);
     var ok = a.marks.filter(function (x) { return x === 'ok'; }).length;
@@ -345,9 +345,13 @@
   function earResult() {
     var ayahs = ayahsOf(ts.surah);
     var text = ayahs[ts.ayah - 1] || '';
-    var refWords = tokenize(text);
-    var usrWords = tokenize(ts.heard || '');
-    var a = alignEar(refWords.map(normWord), usrWords.map(normWord));
+    var refWords = [], refNorm = [];
+    tokenize(text).forEach(function (w) {
+      var n = normWord(w);
+      if (n) { refWords.push(w); refNorm.push(n); }   /* علامات الوقف لوحدها مش كلمات */
+    });
+    var usrWords = tokenize(ts.heard || '').filter(function (w) { return normWord(w); });
+    var a = alignEar(refNorm, usrWords.map(normWord));
     var ok = a.marks.filter(function (x) { return x === 'ok'; }).length;
     var near = a.marks.filter(function (x) { return x === 'near'; }).length;
     return {
