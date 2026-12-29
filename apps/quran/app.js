@@ -23,7 +23,8 @@
   try { var _qv = new URLSearchParams(location.search).get('view'); if (_qv) view = _qv; } catch (e) {}
   var openSurah = null;
   var q = '';
-  var ts = { surah: 1, ayah: 1, revealed: true, result: null };
+  var ts = { surah: 1, ayah: 1, revealed: true, result: null, mode: 'typed', heard: '' };
+  var ear = { rec: null, listening: false, final: '', interim: '' };
   var current = null;
   var cached = {};
   var blobUrls = {};
@@ -299,6 +300,110 @@
     var pct = refWords.length ? Math.round((ok / refWords.length) * 100) : 0;
     return { refWords: refWords, marks: a.marks, extra: a.extra, pct: pct, ok: ok, total: refWords.length };
   }
+  /* ---------- التصحيح بالسمع ---------- */
+  function lev(a, b) {
+    var n = a.length, m = b.length, i, j, prev = [], cur;
+    for (j = 0; j <= m; j++) prev[j] = j;
+    for (i = 1; i <= n; i++) {
+      cur = [i];
+      for (j = 1; j <= m; j++) {
+        cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a.charAt(i - 1) === b.charAt(j - 1) ? 0 : 1));
+      }
+      prev = cur;
+    }
+    return prev[m];
+  }
+  function alignEar(ref, usr) {
+    var n = ref.length, m = usr.length, i, j;
+    var cost = [], back = [];
+    for (i = 0; i <= n; i++) { cost.push(new Array(m + 1).fill(0)); back.push(new Array(m + 1).fill(0)); }
+    for (i = 1; i <= n; i++) { cost[i][0] = i; back[i][0] = 1; }
+    for (j = 1; j <= m; j++) { cost[0][j] = j; back[0][j] = 2; }
+    for (i = 1; i <= n; i++) {
+      for (j = 1; j <= m; j++) {
+        var d = lev(ref[i - 1], usr[j - 1]);
+        var best = cost[i - 1][j - 1] + (d === 0 ? 0 : (d <= 1 ? 1 : 2)), b = 0;
+        if (cost[i - 1][j] + 1 < best) { best = cost[i - 1][j] + 1; b = 1; }
+        if (cost[i][j - 1] + 1 < best) { best = cost[i][j - 1] + 1; b = 2; }
+        cost[i][j] = best; back[i][j] = b;
+      }
+    }
+    var marks = [], extra = [];
+    i = n; j = m;
+    while (i > 0 || j > 0) {
+      var step = (i > 0 && j > 0) ? back[i][j] : (i > 0 ? 1 : 2);
+      if (step === 0) {
+        var d2 = lev(ref[i - 1], usr[j - 1]);
+        marks.unshift(d2 === 0 ? 'ok' : (d2 <= 1 ? 'near' : 'miss'));
+        i--; j--;
+      } else if (step === 1) { marks.unshift('miss'); i--; }
+      else { extra.unshift(usr[j - 1]); j--; }
+    }
+    return { marks: marks, extra: extra };
+  }
+  function earResult() {
+    var ayahs = ayahsOf(ts.surah);
+    var text = ayahs[ts.ayah - 1] || '';
+    var refWords = tokenize(text);
+    var usrWords = tokenize(ts.heard || '');
+    var a = alignEar(refWords.map(normWord), usrWords.map(normWord));
+    var ok = a.marks.filter(function (x) { return x === 'ok'; }).length;
+    var near = a.marks.filter(function (x) { return x === 'near'; }).length;
+    return {
+      refWords: refWords, marks: a.marks, extra: a.extra, ok: ok, near: near,
+      total: refWords.length, pct: refWords.length ? Math.round((ok / refWords.length) * 100) : 0,
+      heard: usrWords.join(' ')
+    };
+  }
+  function earStop() {
+    if (ear.rec) { try { ear.rec.stop(); } catch (e) {} }
+  }
+  function earStart() {
+    var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) { toast('المتصفح ده مش بيدعم التعرف على الكلام'); return; }
+    earStop();
+    var rec = new SR();
+    rec.lang = 'ar-SA';
+    rec.continuous = true;
+    rec.interimResults = true;
+    rec.maxAlternatives = 1;
+    ear.final = ''; ear.interim = ''; ts.heard = ''; ts.result = null;
+    rec.onresult = function (ev) {
+      var fin = '', intr = '';
+      for (var i = ev.resultIndex; i < ev.results.length; i++) {
+        var r = ev.results[i];
+        if (r.isFinal) fin += r[0].transcript + ' ';
+        else intr += r[0].transcript + ' ';
+      }
+      ear.final += fin;
+      ear.interim = intr;
+      ts.heard = (ear.final + ' ' + intr).replace(/\s+/g, ' ').trim();
+      var live = document.getElementById('earLive');
+      if (live) live.textContent = ts.heard || '…';
+    };
+    rec.onerror = function (ev) {
+      if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') toast('محتاج إذن الميكروفون');
+      else if (ev.error === 'no-speech') toast('مسمعتش حاجة، جرّب تاني');
+      else if (ev.error === 'network') toast('التعرف على الكلام محتاج إنترنت');
+    };
+    rec.onend = function () {
+      ear.listening = false; ear.rec = null;
+      if (ts.heard) ts.result = earResult();
+      render();
+    };
+    try { rec.start(); } catch (e) { toast('مش قادر أبدأ التسجيل'); return; }
+    ear.rec = rec; ear.listening = true; render();
+  }
+
+  /* للتجربة الآلية: تمرير نص اللي «سمعه» المتصفح من غير ميكروفون */
+  window.TSAMEE_FEED = function (text) {
+    ts.mode = 'ear';
+    ts.heard = String(text || '');
+    ts.result = ts.heard ? earResult() : null;
+    render();
+  };
+  window.TSAMEE_STATE = function () { return { mode: ts.mode, heard: ts.heard, result: ts.result, surah: ts.surah, ayah: ts.ayah }; };
+
   function viewTasmee() {
     var ayahs = ayahsOf(ts.surah);
     if (ts.ayah > ayahs.length) ts.ayah = 1;
@@ -312,13 +417,19 @@
       '<select id="tsAyah">' + ayahs.map(function (_, i) {
         return '<option value="' + (i + 1) + '"' + ((i + 1) === ts.ayah ? ' selected' : '') + '>آية ' + arNum(i + 1) + '</option>';
       }).join('') + '</select>' +
+      '</div>' +
+      '<div class="row" style="gap:8px;margin-bottom:10px">' +
+      '<button class="btn sm ' + (ts.mode === 'typed' ? 'gold' : 'ghost') + ' grow" data-act="ts-mode-typed">' + I('pen') + ' بالكتابة</button>' +
+      '<button class="btn sm ' + (ts.mode === 'ear' ? 'gold' : 'ghost') + ' grow" data-act="ts-mode-ear">' + I('star') + ' بالسمع</button>' +
       '</div>';
 
     var body;
     if (ts.result) {
       body = ts.result.refWords.map(function (w, i) {
-        var cls = ts.result.marks[i] === 'ok' ? 'w ok' : 'w miss';
-        return '<span class="' + cls + '">' + esc(w) + '</span>';
+        var mk = ts.result.marks[i];
+        var cls = mk === 'ok' ? 'w ok' : (mk === 'near' ? 'w near' : 'w miss');
+        var st = mk === 'near' ? ' style="color:#ffd875"' : '';
+        return '<span class="' + cls + '"' + st + '>' + esc(w) + '</span>';
       }).join(' ');
     } else {
       body = esc(text);
@@ -333,27 +444,51 @@
     if (ts.ayah === 1 && ts.surah !== 1 && ts.surah !== 9) {
       html += '<div class="mini muted" style="margin:-2px 0 10px">أول آية في السورة بتبدأ بالبسملة في نص المصحف، فهي محسوبة مع الآية.</div>';
     }
-    html += '<label class="field"><span>اكتب اللي حفظته</span>' +
-      '<textarea class="recite" id="tsInput" placeholder="اكتب الآية من حفظك...">' + esc(ts.typed || '') + '</textarea></label>';
-    html += '<div class="row" style="gap:8px">' +
-      '<button class="btn gold grow" data-act="ts-check">' + I('check') + ' صحّح</button>' +
-      '<button class="btn ghost" data-act="ts-reset">مسح</button></div>';
+    if (ts.mode === 'typed') {
+      html += '<label class="field"><span>اكتب اللي حفظته</span>' +
+        '<textarea class="recite" id="tsInput" placeholder="اكتب الآية من حفظك...">' + esc(ts.typed || '') + '</textarea></label>';
+      html += '<div class="row" style="gap:8px">' +
+        '<button class="btn gold grow" data-act="ts-check">' + I('check') + ' صحّح</button>' +
+        '<button class="btn ghost" data-act="ts-reset">مسح</button></div>';
+    } else {
+      if (ear.listening) {
+        html += '<div class="row" style="gap:8px;margin-bottom:10px">' +
+          '<button class="btn gold grow" data-act="ts-stop">⏹ وقف و صحّح</button></div>' +
+          '<div class="mini muted" style="margin-bottom:6px">بسمعك…</div>' +
+          '<div class="ayah-box" style="min-height:52px" id="earLive">' + esc(ts.heard || '…') + '</div>';
+      } else {
+        html += '<div class="row" style="gap:8px;margin-bottom:10px">' +
+          '<button class="btn gold grow" data-act="ts-listen">🎤 اسمع تسميعي</button></div>';
+        if (ts.heard) {
+          html += '<div class="mini muted" style="margin-bottom:4px">اللي سمعته:</div>' +
+            '<div class="ayah-box" style="min-height:44px;font-size:15px">' + esc(ts.heard) + '</div>';
+        }
+      }
+    }
 
     if (ts.result) {
       html += '<div class="score"><div class="pct">' + ts.result.pct + '%</div>' +
         '<div class="bar"><i style="width:' + ts.result.pct + '%"></i></div></div>';
-      html += '<div class="mini">' + nWord(ts.result.ok) + ' صح من ' + nWord(ts.result.total) + '.</div>';
+      html += '<div class="mini">' + nWord(ts.result.ok) + ' مطابق من ' + nWord(ts.result.total) +
+        (ts.result.near ? ' · ' + nWord(ts.result.near) + ' قريب' : '') + '.</div>';
       if (ts.result.extra.length) {
-        html += '<div class="mini" style="color:#ffb3b3;margin-top:6px">كلمات زيادة أو غلط: ' + esc(ts.result.extra.join('، ')) + '</div>';
+        html += '<div class="mini" style="color:#ffb3b3;margin-top:6px">كلمات سمعتها ومش في الآية: ' + esc(ts.result.extra.join('، ')) + '</div>';
       }
-      html += '<div class="legend"><span><b style="color:#b9f5a5">أخضر</b> صح</span>' +
-        '<span><b style="color:#ffd0d0">أحمر</b> ناقص أو غلط</span></div>';
+      html += '<div class="legend"><span><b style="color:#b9f5a5">أخضر</b> مطابق</span>' +
+        '<span><b style="color:#ffd875">أصفر</b> قريب</span>' +
+        '<span><b style="color:#ffd0d0">أحمر</b> ناقص أو مختلف</span></div>';
     }
 
-    html += '<div class="divider"></div>' +
-      '<div class="mini muted" style="line-height:1.8">التصحيح بيقارن اللي بتكتبه بنص الآية كلمة كلمة. ' +
-      'التطبيق مبيسمعش صوتك: التعرف على الكلام محتاج سيرفر ونت، فمفيش هنا تصحيح بالسمع — ' +
-      'اللي بتحفظه بتكتبه، والتطبيق يقولك الغلط فين.</div>';
+    html += '<div class="divider"></div>';
+    if (ts.mode === 'ear') {
+      html += '<div class="mini" style="line-height:1.8;color:#ffd875">التصحيح بالسمع محتاج إنترنت.</div>' +
+        '<div class="mini muted" style="line-height:1.8">ده مساعد سماع آلي بيقارن اللي المتصفح سمعه بنص الآية. ' +
+        'مش حكم على التجويد ولا على دقة حفظك: التعرف على الكلام بيغلط لوحده، ولو الكلمة اتعلّمت بأحمر ' +
+        'ممكن تكون هي اللي سمعها غلط.</div>';
+    } else {
+      html += '<div class="mini muted" style="line-height:1.8">التصحيح بيقارن اللي بتكتبه بنص الآية كلمة كلمة. ' +
+        'عايز تسمّع بصوتك؟ فيه تبويب «بالسمع» فوق — بيشتغل بإنترنت.</div>';
+    }
     html += '</div>' + CREDIT;
     return html;
   }
@@ -774,6 +909,10 @@
       ts.ayah = ts.ayah < list.length ? ts.ayah + 1 : 1;
       ts.result = null; ts.typed = ''; ts.revealed = true; render(); return;
     }
+    if (act === 'ts-mode-typed') { earStop(); ear.listening = false; ts.mode = 'typed'; render(); return; }
+    if (act === 'ts-mode-ear') { ts.mode = 'ear'; ts.result = null; ts.typed = ''; render(); return; }
+    if (act === 'ts-listen') { earStart(); return; }
+    if (act === 'ts-stop') { earStop(); return; }
     if (act === 'ts-check') {
       ts.typed = (document.getElementById('tsInput') || {}).value || ts.typed;
       ts.result = tasmeeResult();
