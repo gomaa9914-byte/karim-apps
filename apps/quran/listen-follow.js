@@ -62,18 +62,54 @@
     src: null,
     rate: 1
   };
-  var el = null;    // <audio> خاص بالاستماع
+  /* ٣ عناصر صوت: واحد شغال واتنين محضّرين للآيات اللي بعدها.
+     كده لما الآية تخلص، اللي بعدها بتبقى متحملة وجاهزة، والانتقال بيبقى
+     نداء تشغيل مش تحميل من الشبكة — من غير الفصلة اللي بين الآيات. */
+  var POOL = [];
+  var act = null;   // العنصر اللي شغال دلوقتي
 
-  function audioEl() {
-    if (!el) {
-      el = new Audio();
-      el.preload = 'auto';
-      el.addEventListener('ended', function () { next(); });
-      el.addEventListener('play', function () { st.playing = true; sync(); });
-      el.addEventListener('pause', function () { st.playing = false; sync(); });
-      el.addEventListener('error', function () { st.playing = false; sync(); setMsg('مش قادر يشغّل التلاوة — اتأكد من الاتصال'); });
-    }
+  function mkEl() {
+    var a = new Audio();
+    a.preload = 'auto';
+    a.addEventListener('ended', function () { if (a === act) next(); });
+    /* التظليل والصفحة بيتحركوا لما الصوت يبدأ فعلاً، مش بمجرد استدعاء التشغيل */
+    a.addEventListener('playing', function () { if (a === act) { st.playing = true; sync(); } });
+    a.addEventListener('pause', function () { if (a === act) { st.playing = false; sync(); } });
+    a.addEventListener('error', function () {
+      if (a !== act) return;
+      st.playing = false; sync();
+      setMsg('مش قادر يشغّل التلاوة — اتأكد من الاتصال');
+    });
+    return a;
+  }
+  function pool() {
+    if (!POOL.length) { POOL.push(mkEl()); POOL.push(mkEl()); POOL.push(mkEl()); }
+    return POOL;
+  }
+  function slot(vi) { return pool()[vi % 3]; }
+  function load(el, vi) {
+    var u = urlFor(vi, st.src);
+    if (el.dataset.url === u) return el;
+    el.dataset.url = u;
+    el.src = u;
+    try { el.load(); } catch (e) {}
     return el;
+  }
+  /* تحميل الآيتين اللي بعد الحالية في الخلفية */
+  function prefetch() {
+    for (var k = 1; k <= 2; k++) {
+      var vi = st.vi + k;
+      if (vi >= Q.m.length) break;
+      load(slot(vi), vi);
+    }
+  }
+  function startAt(vi) {
+    var el = slot(vi);
+    load(el, vi);
+    act = el;
+    var p = el.play();
+    if (p && p.catch) p.catch(function () { st.playing = false; sync(); });
+    prefetch();
   }
 
   function reciterServerSlug() {
@@ -148,36 +184,32 @@
   function stop() {
     st.on = false;
     st.playing = false;
-    try { audioEl().pause(); audioEl().removeAttribute('src'); } catch (e) {}
+    for (var i = 0; i < POOL.length; i++) { try { POOL[i].pause(); } catch (e) {} }
+    act = null;
   }
 
-  function play() {
-    var a = audioEl();
-    a.src = urlFor(st.vi, st.src);
-    var p = a.play();
-    if (p && p.catch) p.catch(function () { st.playing = false; sync(); });
-  }
+  function play() { startAt(st.vi); }
 
   function toggle() {
-    var a = audioEl();
     if (!st.on) return;
-    if (a.paused) { if (!a.src) play(); else a.play().catch(function () {}); }
-    else a.pause();
+    if (!act) { startAt(st.vi); return; }
+    if (act.paused) { var p = act.play(); if (p && p.catch) p.catch(function () {}); }
+    else act.pause();
   }
 
   function next() {
     if (st.vi >= Q.m.length - 1) { stop(); sync(); return; }
     st.vi++;
     if (st.follow) st.page = pageOfVerse(st.vi);
-    play();
-    sync();
+    /* العنصر ده اتحضّر قبل ما الآية تخلص، فالتشغيل بيبدأ على طول */
+    startAt(st.vi);
   }
 
   function prev() {
     if (st.vi <= 0) return;
     st.vi--;
     if (st.follow) st.page = pageOfVerse(st.vi);
-    play();
+    startAt(st.vi);
     sync();
   }
 
@@ -199,7 +231,7 @@
   function jumpTo(vi) {
     st.vi = Math.max(0, Math.min(Q.m.length - 1, vi));
     st.page = pageOfVerse(st.vi);
-    play();
+    startAt(st.vi);
     sync();
   }
 
