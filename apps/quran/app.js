@@ -1062,7 +1062,8 @@
         out.push({ id: 'fi-' + stamp, kind: 'fasting', label: 'الإفطار — المغرب', at: maghribAt });
       } else if ((r.fast.monThu && isMonThu) || (r.fast.white && isWhite)) {
         var why = (r.fast.white && isWhite) ? 'صيام الأيام البيض' : 'صيام الاثنين والخميس';
-        var at2 = r.fast.when === 'evening' ? atHour(dt, 21) : fajrAt;
+        /* مع الفجر بنأخر التذكير ٣ دقايق عشان ما يتلخبطش مع صوت الأذان */
+        var at2 = r.fast.when === 'evening' ? atHour(dt, 21) : (fajrAt ? fajrAt + 3 * 60000 : null);
         if (at2) out.push({ id: 'fn-' + stamp, kind: 'fasting', label: why + ' — تذكير', at: at2 });
       }
     }
