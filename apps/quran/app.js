@@ -640,7 +640,7 @@
       '<div class="ts-head">' + selSurah +
       (isRange ? selFrom + selTo
         : (isSurah
-          ? '<div style="flex:1;text-align:center;font-size:13px;color:#9fc7c2;padding:10px 6px;border:1px solid rgba(255,255,255,.08);border-radius:12px">' + nWord(ayahs.length) + ' آية</div>'
+          ? '<div style="flex:1;text-align:center;font-size:13px;color:#9fc7c2;padding:10px 6px;border:1px solid rgba(255,255,255,.08);border-radius:12px">' + arNum(ayahs.length) + ' آية</div>'
           : selAyah)) +
       '</div>' +
       '<div class="row" style="gap:6px;margin-bottom:8px">' +
@@ -724,9 +724,9 @@
       var r = ts.multiRes;
       html += '<div class="score"><div class="pct">' + r.pct + '%</div>' +
         '<div class="bar"><i style="width:' + r.pct + '%"></i></div></div>';
-      html += '<div class="mini">' + nWord(r.ok) + ' مطابق من ' + nWord(r.total) + ' كلمة' +
+      html += '<div class="mini">' + arNum(r.ok) + ' من ' + arNum(r.total) + ' كلمة مطابقة' +
         (isRange ? ' في الآيات من ' + arNum(r.from) + ' إلى ' + arNum(r.to) : ' في السورة') +
-        (r.near ? ' · ' + nWord(r.near) + ' قريب' : '') + '.</div>';
+        (r.near ? ' · ' + arNum(r.near) + ' قريبة' : '') + '.</div>';
       html += '<div class="legend"><span><b style="color:#b9f5a5">أخضر</b> مطابق</span>' +
         '<span><b style="color:#ffd875">أصفر</b> قريب</span>' +
         '<span><b style="color:#ffd0d0">أحمر</b> ناقص أو مختلف</span></div>';
