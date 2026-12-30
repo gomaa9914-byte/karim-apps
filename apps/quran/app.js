@@ -24,7 +24,7 @@
   var openSurah = null;
   var q = '';
   var ts = { surah: 1, ayah: 1, revealed: true, result: null, mode: 'typed', heard: '' };
-  var ear = { rec: null, listening: false, final: '', interim: '' };
+  var ear = { rec: null, listening: false, final: '', interim: '', stopping: false, done: true, timer: null, restarts: 0, err: '' };
 
   /* لينك من التطبيق المثبّت: يفتح تبويب التسميع على وضع السمع في كروم */
   try {
@@ -372,8 +372,60 @@
       heard: usrWords.join(' ')
     };
   }
+  /* جلسة السمع: بنقفلها بنفسنا لو المتصفح ما رجّعش نتيجة، عشان الزر ما يعلّقش */
+  function earHeard() { return (ear.final + ' ' + ear.interim).replace(/\s+/g, ' ').trim(); }
+  function earClearTimer() { if (ear.timer) { clearTimeout(ear.timer); ear.timer = null; } }
+  function earDetach(rec) {
+    if (!rec) return;
+    try { rec.onresult = null; rec.onend = null; rec.onerror = null; } catch (e) {}
+    try { rec.abort(); } catch (e) {}
+  }
+  /* يقفل الجلسة ويصحّح اللي اتسمع — مرة واحدة بس */
+  function earFinish(err) {
+    if (ear.done) return;
+    ear.done = true;
+    earClearTimer();
+    var rec = ear.rec;
+    ear.rec = null; ear.listening = false; ear.stopping = false;
+    earDetach(rec);
+    var heard = earHeard();
+    ear.final = ''; ear.interim = '';
+    ts.heard = heard;
+    if (heard) {
+      ts.result = earResult();
+      ear.err = '';
+    } else {
+      ts.result = null;
+      ear.err = err || 'none';
+      toast(earErrText());
+    }
+    render();
+  }
+  function earErrText() {
+    var e = ear.err;
+    if (e === 'not-allowed' || e === 'service-not-allowed') return 'محتاج إذن الميكروفون';
+    if (e === 'network') return 'التعرف على الكلام محتاج إنترنت';
+    if (e === 'audio-capture') return 'مفيش ميكروفون متاح';
+    return 'مسمعتش حاجة، جرّب تاني';
+  }
   function earStop() {
-    if (ear.rec) { try { ear.rec.stop(); } catch (e) {} }
+    if (!ear.listening && !ear.rec) return;
+    if (ear.stopping) return;
+    ear.stopping = true;
+    var rec = ear.rec;
+    if (rec) { try { rec.stop(); } catch (e) {} }
+    /* مش بنستنى onend: ١.٢ ثانية وبعدها بنقفل بأي حاجة اتسمعت */
+    earClearTimer();
+    ear.timer = setTimeout(function () { ear.timer = null; earFinish('timeout'); }, 1200);
+    render();
+  }
+  /* إلغاء من غير تصحيح (تبديل الوضع أو الآية) */
+  function earCancel() {
+    earClearTimer();
+    var rec = ear.rec;
+    ear.rec = null; ear.listening = false; ear.stopping = false; ear.done = true; ear.err = '';
+    earDetach(rec);
+    ear.final = ''; ear.interim = '';
   }
   /* التعرف على الكلام مش موجود في WebView بتاع أندرويد: بنفتح نفس الصفحة في كروم */
   function hasSR() { return !!(window.SpeechRecognition || window.webkitSpeechRecognition); }
@@ -390,38 +442,54 @@
   function earStart() {
     var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SR) { toast('المتصفح ده مش بيدعم التعرف على الكلام'); render(); return; }
-    earStop();
-    var rec = new SR();
+    earCancel();
+    var rec;
+    try { rec = new SR(); } catch (e) { toast('مش قادر أبدأ التسجيل'); return; }
     rec.lang = 'ar-SA';
     rec.continuous = true;
     rec.interimResults = true;
     rec.maxAlternatives = 1;
-    ear.final = ''; ear.interim = ''; ts.heard = ''; ts.result = null;
+    ear.final = ''; ear.interim = ''; ts.heard = ''; ts.result = null; ear.err = '';
+    ear.done = false; ear.stopping = false; ear.restarts = 0; ear.rec = rec;
+    var mine = rec;
     rec.onresult = function (ev) {
+      if (ear.rec !== mine) return;
       var fin = '', intr = '';
-      for (var i = ev.resultIndex; i < ev.results.length; i++) {
-        var r = ev.results[i];
-        if (r.isFinal) fin += r[0].transcript + ' ';
-        else intr += r[0].transcript + ' ';
-      }
+      try {
+        for (var i = ev.resultIndex; i < ev.results.length; i++) {
+          var r = ev.results[i];
+          if (r.isFinal) fin += r[0].transcript + ' ';
+          else intr += r[0].transcript + ' ';
+        }
+      } catch (e) {}
       ear.final += fin;
       ear.interim = intr;
-      ts.heard = (ear.final + ' ' + intr).replace(/\s+/g, ' ').trim();
+      ts.heard = earHeard();
       var live = document.getElementById('earLive');
       if (live) live.textContent = ts.heard || '…';
     };
+    /* لو المتصفح قطع الجلسة لوحده (صمت) بنكمّل من غير ما نصحّح؛ مفيش تصحيح غير لما هو يقف */
+    function restart() {
+      if (ear.restarts >= 3) return false;
+      ear.restarts++;
+      ear.final = earHeard(); ear.interim = '';
+      try { rec.start(); return true; } catch (e) { return false; }
+    }
+    /* أي خطأ بيقفل الجلسة ويصحّح اللي اتسمع، وبيرجّع الزر زي ما كان */
     rec.onerror = function (ev) {
-      if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') toast('محتاج إذن الميكروفون');
-      else if (ev.error === 'no-speech') toast('مسمعتش حاجة، جرّب تاني');
-      else if (ev.error === 'network') toast('التعرف على الكلام محتاج إنترنت');
+      if (ear.rec !== mine) return;
+      var code = (ev && ev.error) || 'error';
+      if (code === 'no-speech' && !ear.stopping && earHeard() && restart()) { render(); return; }
+      earFinish(code);
     };
     rec.onend = function () {
-      ear.listening = false; ear.rec = null;
-      if (ts.heard) ts.result = earResult();
-      render();
+      if (ear.rec !== mine) return;
+      if (!ear.stopping && earHeard() && restart()) { render(); return; }
+      earFinish(null);
     };
-    try { rec.start(); } catch (e) { toast('مش قادر أبدأ التسجيل'); return; }
-    ear.rec = rec; ear.listening = true; render();
+    try { rec.start(); } catch (e) { ear.rec = null; toast('مش قادر أبدأ التسجيل'); render(); return; }
+    ear.listening = true; ear.stopping = false;
+    render();
   }
 
   function viewTasmee() {
@@ -484,11 +552,14 @@
       if (ear.listening) {
         html += '<div class="row" style="gap:8px;margin-bottom:10px">' +
           '<button class="btn gold grow" data-act="ts-stop">⏹ وقف و صحّح</button></div>' +
-          '<div class="mini muted" style="margin-bottom:6px">بسمعك…</div>' +
+          '<div class="mini muted" style="margin-bottom:6px">' + (ear.stopping ? 'بوقف وبصحّح…' : 'بسمعك…') + '</div>' +
           '<div class="ayah-box" style="min-height:52px" id="earLive">' + esc(ts.heard || '…') + '</div>';
       } else {
         html += '<div class="row" style="gap:8px;margin-bottom:10px">' +
           '<button class="btn gold grow" data-act="ts-listen">🎤 اسمع تسميعي</button></div>';
+        if (ear.err && !ts.result) {
+          html += '<div class="mini" style="color:#ffd875;margin-bottom:8px;line-height:1.8">' + esc(earErrText()) + '.</div>';
+        }
         if (ts.heard) {
           html += '<div class="mini muted" style="margin-bottom:4px">اللي سمعته:</div>' +
             '<div class="ayah-box" style="min-height:44px;font-size:15px">' + esc(ts.heard) + '</div>';
@@ -864,9 +935,9 @@
     var qi = document.getElementById('q');
     if (qi) { qi.addEventListener('input', function () { q = this.value; render(); var n = document.getElementById('q'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }); }
     var tsSel = document.getElementById('tsSurah');
-    if (tsSel) tsSel.addEventListener('change', function () { ts.surah = Number(this.value); ts.ayah = 1; ts.result = null; ts.typed = ''; ts.revealed = true; render(); });
+    if (tsSel) tsSel.addEventListener('change', function () { earCancel(); ts.heard = ''; ts.surah = Number(this.value); ts.ayah = 1; ts.result = null; ts.typed = ''; ts.revealed = true; render(); });
     var tsA = document.getElementById('tsAyah');
-    if (tsA) tsA.addEventListener('change', function () { ts.ayah = Number(this.value); ts.result = null; ts.typed = ''; ts.revealed = true; render(); });
+    if (tsA) tsA.addEventListener('change', function () { earCancel(); ts.heard = ''; ts.ayah = Number(this.value); ts.result = null; ts.typed = ''; ts.revealed = true; render(); });
     var tsi = document.getElementById('tsInput');
     if (tsi) tsi.addEventListener('input', function () { ts.typed = this.value; });
   }
@@ -935,11 +1006,12 @@
     }
     if (act === 'ts-toggle') { ts.revealed = !ts.revealed; render(); return; }
     if (act === 'ts-next') {
+      earCancel(); ts.heard = '';
       var list = ayahsOf(ts.surah);
       ts.ayah = ts.ayah < list.length ? ts.ayah + 1 : 1;
       ts.result = null; ts.typed = ''; ts.revealed = true; render(); return;
     }
-    if (act === 'ts-mode-typed') { earStop(); ear.listening = false; ts.mode = 'typed'; render(); return; }
+    if (act === 'ts-mode-typed') { earCancel(); ts.mode = 'typed'; ts.heard = ''; render(); return; }
     if (act === 'ts-mode-ear') { ts.mode = 'ear'; ts.result = null; ts.typed = ''; render(); return; }
     if (act === 'ts-listen') { earStart(); return; }
     if (act === 'ts-chrome') { openInChrome(); return; }
