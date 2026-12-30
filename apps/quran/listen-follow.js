@@ -91,14 +91,28 @@
     if (n.indexOf('معلم') >= 0) return 'm';
     return 'd';
   }
+  /* كل مصادرنا حفص عن عاصم: لو المصحف المختار رواية تانية مش بنخدع المستخدم */
+  function isHafs(moshaf) {
+    if (!moshaf || !moshaf.name) return true;
+    return moshaf.name.indexOf('حفص') >= 0;
+  }
   /* مصدر الآية-بآية للقارئ، أو null لو مفيش */
   function sourceFor(reciter, moshaf) {
     if (!reciter) return null;
     var v = AYAH_SRC[reciter.id];
     if (!v) return null;
     if (!moshaf) moshaf = (reciter.moshaf && reciter.moshaf[0]) || null;
+    if (!isHafs(moshaf)) return null;
     var folder = typeof v === 'string' ? v : (v[styleOf(moshaf)] || v.d || null);
     return folder ? { kind: 'everyayah', folder: folder } : null;
+  }
+  /* أول مصحف حفص للقارئ (فهرسه)، أو -1 */
+  function hafsIdx(reciter) {
+    if (!reciter || !reciter.moshaf) return -1;
+    for (var i = 0; i < reciter.moshaf.length; i++) {
+      if (isHafs(reciter.moshaf[i]) && sourceFor(reciter, reciter.moshaf[i])) return i;
+    }
+    return -1;
   }
   function supports(reciter, moshaf) { return !!sourceFor(reciter, moshaf); }
 
@@ -267,6 +281,7 @@
     panelHTML: panelHTML,
     sourceFor: sourceFor,
     supports: supports,
+    hafsIdx: hafsIdx,
     pageOfVerse: pageOfVerse
   };
 })();

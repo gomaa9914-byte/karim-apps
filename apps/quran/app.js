@@ -1105,7 +1105,7 @@
       try {
         var _sp = new URLSearchParams(location.search);
         if (!window.LISTEN_FOLLOW.active() && _sp.get('lf') === '1') {
-          window.LISTEN_FOLLOW.start(reciterObj());
+          window.LISTEN_FOLLOW.start(reciterObj(), moshafObj());
           if (_sp.get('lfj')) window.LISTEN_FOLLOW.jumpTo(Number(_sp.get('lfj')));
           v.innerHTML = viewListen();
         }
@@ -1293,14 +1293,19 @@
   /* قرّاء عندهم تسجيل آية بآية — بنختار منهم للمتابعة */
   function followSheet() {
     var lf = window.LISTEN_FOLLOW;
-    var list = (window.RECITERS || []).filter(function (r) { return lf && lf.supports(r, r.moshaf && r.moshaf[0]); });
+    var list = [];
+    (window.RECITERS || []).forEach(function (r) {
+      if (!lf) return;
+      var i = lf.hafsIdx(r);
+      if (i >= 0) list.push({ r: r, m: r.moshaf[i], idx: i });
+    });
     var html = '<h3>قرّاء بيدعموا متابعة الصفحة</h3>' +
       '<div class="mini muted" style="margin:0 0 10px">' + arNum(list.length) + ' قارئ عندهم تسجيل آية بآية. ' +
       'لو اخترت واحد، التلاوة هتبدأ من الصفحة اللي انت واقف عليها.</div>' +
       '<div style="max-height:52dvh;overflow:auto">';
-    list.forEach(function (r) {
-      html += '<div class="surah" data-act="lf-use" data-id="' + r.id + '">' +
-        '<div class="info"><b>' + esc(r.name) + '</b><span>' + esc(moshafLabel(r.moshaf[0])) + '</span></div>' +
+    list.forEach(function (x) {
+      html += '<div class="surah" data-act="lf-use" data-id="' + x.r.id + '" data-idx="' + x.idx + '">' +
+        '<div class="info"><b>' + esc(x.r.name) + '</b><span>' + esc(moshafLabel(x.m)) + '</span></div>' +
         '</div>';
     });
     html += '</div><div class="actions" style="margin-top:12px">' +
@@ -1365,8 +1370,9 @@
     var use = e.target.closest('[data-act="lf-use"]');
     if (use) {
       var rid = Number(use.dataset.id);
+      var midx = Number(use.dataset.idx) || 0;
       for (var ri = 0; ri < RECITERS.length; ri++) {
-        if (RECITERS[ri].id === rid) { prefs.reciterId = rid; prefs.moshafIdx = 0; break; }
+        if (RECITERS[ri].id === rid) { prefs.reciterId = rid; prefs.moshafIdx = midx; break; }
       }
       savePrefs(); closeSheet();
       if (window.LISTEN_FOLLOW && window.LISTEN_FOLLOW.start(reciterObj(), moshafObj())) render();
