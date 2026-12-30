@@ -4,6 +4,10 @@ import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.os.PowerManager;
+import android.provider.Settings;
+import org.json.JSONArray;
+import org.json.JSONObject;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -50,6 +54,7 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         filesDirWeb = new File(getFilesDir(), "web");
+        try { Notifications.channels(this); } catch (Exception e) { }
         root = filesDirWeb;
 
         web = new WebView(this);
@@ -132,9 +137,107 @@ public class MainActivity extends Activity {
         public void openAppSettings() {
             runOnUiThread(new Runnable() { public void run() { MainActivity.this.openAppSettings(); } });
         }
+
+        /* ---------- تنبيهات الصلاة ---------- */
+
+        /* بياخد جدول المواعيد من الصفحة ويضبط المنبهات، ويرجّع عددها */
+        @JavascriptInterface
+        public int setReminders(String json) {
+            try {
+                Reminders.cancelAll(MainActivity.this);
+                Reminders.save(MainActivity.this, json);
+                return Reminders.armAll(MainActivity.this);
+            } catch (Exception e) { return 0; }
+        }
+
+        @JavascriptInterface
+        public void clearReminders() {
+            try { Reminders.cancelAll(MainActivity.this); Reminders.save(MainActivity.this, "[]"); } catch (Exception e) { }
+        }
+
+        /* حالة الأذونات اللي التنبيهات محتاجاها */
+        @JavascriptInterface
+        public String reminderStatus() {
+            boolean notif = Notifications.allowed(MainActivity.this);
+            boolean exact = Reminders.canExact(MainActivity.this);
+            boolean batt = true;
+            try {
+                PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
+                batt = pm != null && pm.isIgnoringBatteryOptimizations(getPackageName());
+            } catch (Exception e) { }
+            int armed = Reminders.count(MainActivity.this);
+            boolean canAskNotif = Build.VERSION.SDK_INT < 33 || checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED;
+            return "{\"notif\":" + notif + ",\"exact\":" + exact + ",\"battery\":" + batt
+                    + ",\"armed\":" + armed + ",\"canAskNotif\":" + canAskNotif
+                    + ",\"sdk\":" + Build.VERSION.SDK_INT + "}";
+        }
+
+        @JavascriptInterface
+        public void askNotifications() {
+            runOnUiThread(new Runnable() {
+                public void run() {
+                    if (Build.VERSION.SDK_INT >= 33) {
+                        try {
+                            requestPermissions(new String[] { "android.permission.POST_NOTIFICATIONS" }, REQ_NOTIF);
+                            return;
+                        } catch (Exception e) { }
+                    }
+                    openNotificationSettings();
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void openExactAlarmSettings() {
+            runOnUiThread(new Runnable() {
+                public void run() {
+                    try {
+                        Intent i = new Intent();
+                        if (Build.VERSION.SDK_INT >= 31) {
+                            i.setAction(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM);
+                            i.setData(Uri.parse("package:" + getPackageName()));
+                        } else {
+                            i.setAction(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+                            i.setData(Uri.parse("package:" + getPackageName()));
+                        }
+                        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                        startActivity(i);
+                    } catch (Exception e) { openAppSettings(); }
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void openBatterySettings() {
+            runOnUiThread(new Runnable() {
+                public void run() {
+                    try {
+                        Intent i = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS);
+                        i.setData(Uri.parse("package:" + getPackageName()));
+                        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                        startActivity(i);
+                    } catch (Exception e) {
+                        try {
+                            Intent g = new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS);
+                            g.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                            startActivity(g);
+                        } catch (Exception e2) { }
+                    }
+                }
+            });
+        }
+
+        /* تجربة فورية: تنبيه دلوقتي عشان يسمع الصوت من غير ما يستنى ميعاد */
+        @JavascriptInterface
+        public void testReminder(final String kind) {
+            runOnUiThread(new Runnable() {
+                public void run() { Notifications.post(MainActivity.this, kind, "تجربة"); }
+            });
+        }
     }
 
     static final int REQ_MIC = 41;
+    static final int REQ_NOTIF = 42;
 
     private boolean micGranted() {
         if (Build.VERSION.SDK_INT < 23) return true;
@@ -146,6 +249,7 @@ public class MainActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int code, String[] perms, int[] res) {
         super.onRequestPermissionsResult(code, perms, res);
+        if (code == REQ_NOTIF) { return; }
         if (code != REQ_MIC) return;
         boolean ok = res != null && res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED;
         boolean canAsk = true;
@@ -168,6 +272,15 @@ public class MainActivity extends Activity {
                 } catch (Exception e) { }
             }
         });
+    }
+
+    private void openNotificationSettings() {
+        try {
+            Intent i = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS);
+            i.putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName());
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(i);
+        } catch (Exception e) { openAppSettings(); }
     }
 
     /* صفحة أذونات التطبيق نفسه — الباكدج بيتجاب من التطبيق، مش من الصفحة */
