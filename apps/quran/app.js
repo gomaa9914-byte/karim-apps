@@ -23,7 +23,7 @@
   try { var _qv = new URLSearchParams(location.search).get('view'); if (_qv) view = _qv; } catch (e) {}
   var openSurah = null;
   var q = '';
-  var ts = { surah: 1, ayah: 1, revealed: true, result: null, mode: 'typed', heard: '', surahRes: null };
+  var ts = { surah: 1, ayah: 1, from: 1, to: 1, revealed: true, result: null, mode: 'typed', heard: '', multiRes: null };
   var ear = { rec: null, listening: false, final: '', interim: '', stopping: false, done: true, timer: null, restarts: 0, emptyRestarts: 0, lastAtRestart: '', err: '' };
 
   /* لينك من التطبيق المثبّت: يفتح تبويب التسميع على وضع السمع في كروم */
@@ -408,12 +408,14 @@
     return { marks: marks, extra: extra, used: bestJ };
   }
 
-  /* السورة كلها: بنمشي على الآيات بالترتيب ونحاذي كل آية على اللي بعدها في النص اللي اتسمع */
-  function surahResult(heard) {
+  /* من آية لآية / السورة كلها: بنمشي على الآيات بالترتيب ونحاذي كل آية على اللي بعدها في النص اللي اتسمع */
+  function alignRange(heard, from, to) {
     var ayahs = ayahsOf(ts.surah);
     var usr = tokenize(heard || '').map(normWord).filter(Boolean);
     var j = 0, rows = [], tOk = 0, tNear = 0, tTotal = 0;
-    for (var ai = 0; ai < ayahs.length; ai++) {
+    var a0 = Math.max(0, Math.min(ayahs.length - 1, from - 1));
+    var a1 = Math.max(a0, Math.min(ayahs.length - 1, to - 1));
+    for (var ai = a0; ai <= a1; ai++) {
       var refWords = [], refNorm = [];
       tokenize(ayahs[ai] || '').forEach(function (w) {
         var nn = normWord(w);
@@ -437,8 +439,12 @@
         heard: heardWords.join(' '), ok: ok, near: near, total: refNorm.length, state: state });
       tOk += ok; tNear += near; tTotal += refNorm.length;
     }
-    return { rows: rows, ok: tOk, near: tNear, total: tTotal,
+    return { rows: rows, ok: tOk, near: tNear, total: tTotal, from: a0 + 1, to: a1 + 1,
       pct: tTotal ? Math.round((tOk / tTotal) * 100) : 0, heard: usr.join(' ') };
+  }
+  function surahResult(heard) {
+    var n = ayahsOf(ts.surah).length;
+    return alignRange(heard, 1, n);
   }
 
   /* جلسة السمع: بنقفلها بنفسنا لو المتصفح ما رجّعش نتيجة، عشان الزر ما يعلّقش */
@@ -461,12 +467,13 @@
     ear.final = ''; ear.interim = '';
     ts.heard = heard;
     if (heard) {
-      if (ts.mode === 'surah') { ts.surahRes = surahResult(heard); ts.result = null; }
-      else { ts.result = earResult(); ts.surahRes = null; }
+      if (ts.mode === 'surah') { ts.multiRes = surahResult(heard); ts.result = null; }
+      else if (ts.mode === 'range') { ts.multiRes = alignRange(heard, ts.from, ts.to); ts.result = null; }
+      else { ts.result = earResult(); ts.multiRes = null; }
       ear.err = '';
     } else {
       ts.result = null;
-      ts.surahRes = null;
+      ts.multiRes = null;
       ear.err = err || 'none';
       toast(earErrText());
     }
@@ -552,7 +559,7 @@
     rec.continuous = true;
     rec.interimResults = true;
     rec.maxAlternatives = 1;
-    ear.final = ''; ear.interim = ''; ts.heard = ''; ts.result = null; ts.surahRes = null; ear.err = '';
+    ear.final = ''; ear.interim = ''; ts.heard = ''; ts.result = null; ts.multiRes = null; ear.err = '';
     ear.done = false; ear.stopping = false; ear.restarts = 0; ear.emptyRestarts = 0; ear.lastAtRestart = ''; ear.rec = rec;
     var mine = rec;
     rec.onresult = function (ev) {
@@ -606,27 +613,49 @@
   function viewTasmee() {
     var ayahs = ayahsOf(ts.surah);
     if (ts.ayah > ayahs.length) ts.ayah = 1;
+    if (ts.from > ayahs.length) ts.from = ayahs.length;
+    if (ts.to > ayahs.length) ts.to = ayahs.length;
+    if (ts.from < 1) ts.from = 1;
+    if (ts.to < ts.from) ts.to = ts.from;
     var text = ayahs[ts.ayah - 1] || '';
     var isSurah = ts.mode === 'surah';
+    var isRange = ts.mode === 'range';
+    var byEar = ts.mode === 'ear' || isRange || isSurah;
+
+    var selSurah = '<select id="tsSurah">' + SURAHS.map(function (s) {
+      return '<option value="' + s.n + '"' + (s.n === ts.surah ? ' selected' : '') + '>' + esc(s.ar) + '</option>';
+    }).join('') + '</select>';
+    var selAyah = '<select id="tsAyah">' + ayahs.map(function (_, i) {
+      return '<option value="' + (i + 1) + '"' + ((i + 1) === ts.ayah ? ' selected' : '') + '>آية ' + arNum(i + 1) + '</option>';
+    }).join('') + '</select>';
+    var selFrom = '<select id="tsFrom" title="من آية">' + ayahs.map(function (_, i) {
+      return '<option value="' + (i + 1) + '"' + ((i + 1) === ts.from ? ' selected' : '') + '>من ' + arNum(i + 1) + '</option>';
+    }).join('') + '</select>';
+    var selTo = '<select id="tsTo" title="إلى آية">' + ayahs.map(function (_, i) {
+      return '<option value="' + (i + 1) + '"' + ((i + 1) === ts.to ? ' selected' : '') + '>إلى ' + arNum(i + 1) + '</option>';
+    }).join('') + '</select>';
+
     var html = '<div class="card">' +
       (window.MUSHAF_PAGE && window.MUSHAF_PAGE.searchHTML ? window.MUSHAF_PAGE.searchHTML() : '') +
-      '<div class="ts-head">' +
-      '<select id="tsSurah">' + SURAHS.map(function (s) {
-        return '<option value="' + s.n + '"' + (s.n === ts.surah ? ' selected' : '') + '>' + esc(s.ar) + '</option>';
-      }).join('') + '</select>' +
-      (isSurah
-        ? '<div style="flex:1;text-align:center;font-size:13px;color:#9fc7c2;padding:10px 6px;border:1px solid rgba(255,255,255,.08);border-radius:12px">' + nWord(ayahs.length) + ' آية</div>'
-        : '<select id="tsAyah">' + ayahs.map(function (_, i) {
-            return '<option value="' + (i + 1) + '"' + ((i + 1) === ts.ayah ? ' selected' : '') + '>آية ' + arNum(i + 1) + '</option>';
-          }).join('') + '</select>') +
+      '<div class="ts-head">' + selSurah +
+      (isRange ? selFrom + selTo
+        : (isSurah
+          ? '<div style="flex:1;text-align:center;font-size:13px;color:#9fc7c2;padding:10px 6px;border:1px solid rgba(255,255,255,.08);border-radius:12px">' + nWord(ayahs.length) + ' آية</div>'
+          : selAyah)) +
       '</div>' +
-      '<div class="row" style="gap:6px;margin-bottom:10px">' +
+      '<div class="row" style="gap:6px;margin-bottom:8px">' +
       '<button class="btn sm ' + (ts.mode === 'typed' ? 'gold' : 'ghost') + ' grow" data-act="ts-mode-typed">' + I('pen') + ' بالكتابة</button>' +
-      '<button class="btn sm ' + (ts.mode === 'ear' ? 'gold' : 'ghost') + ' grow" data-act="ts-mode-ear">آية واحدة</button>' +
-      '<button class="btn sm ' + (isSurah ? 'gold' : 'ghost') + ' grow" data-act="ts-mode-surah">السورة كلها</button>' +
-      '</div>';
+      '<button class="btn sm ' + (byEar ? 'gold' : 'ghost') + ' grow" data-act="ts-mode-ear">' + I('star') + ' بالسمع</button>' +
+      '</div>' +
+      (byEar
+        ? '<div class="row" style="gap:6px;margin-bottom:10px">' +
+          '<button class="btn sm ' + (ts.mode === 'ear' ? 'gold' : 'ghost') + ' grow" data-act="ts-scope-ayah">آية واحدة</button>' +
+          '<button class="btn sm ' + (isRange ? 'gold' : 'ghost') + ' grow" data-act="ts-scope-range">من آية إلى آية</button>' +
+          '<button class="btn sm ' + (isSurah ? 'gold' : 'ghost') + ' grow" data-act="ts-scope-surah">السورة كلها</button>' +
+          '</div>'
+        : '');
 
-    if (!isSurah) {
+    if (!byEar) {
       var body;
       if (ts.result) {
         body = ts.result.refWords.map(function (w, i) {
@@ -672,30 +701,31 @@
         html += '<div class="row" style="gap:8px;margin-bottom:10px">' +
           '<button class="btn gold grow" data-act="ts-stop">⏹ وقف و صحّح</button></div>' +
           '<div class="mini muted" style="margin-bottom:6px">' + (ear.stopping ? 'بوقف وبصحّح…' : 'بسمعك…') +
-          (isSurah && liveWords ? ' · ' + nWord(liveWords) + ' كلمة' : '') + '</div>' +
-          '<div class="ayah-box" style="min-height:52px' + (isSurah ? ';max-height:180px;overflow:auto' : '') + '" id="earLive">' + esc(ts.heard || '…') + '</div>';
+          (byEar && ts.mode !== 'ear' && liveWords ? ' · ' + nWord(liveWords) + ' كلمة' : '') + '</div>' +
+          '<div class="ayah-box" style="min-height:52px' + (ts.mode === 'ear' ? '' : ';max-height:180px;overflow:auto') + '" id="earLive">' + esc(ts.heard || '…') + '</div>';
       } else {
         html += '<div class="row" style="gap:8px;margin-bottom:10px">' +
           '<button class="btn gold grow" data-act="ts-listen">🎤 اسمع تسميعي</button></div>';
-        if (ear.err && !ts.result && !ts.surahRes) {
+        if (ear.err && !ts.result && !ts.multiRes) {
           html += '<div class="mini" style="color:#ffd875;margin-bottom:8px;line-height:1.8">' + esc(earErrText()) + '.</div>';
           if ((ear.err === 'denied' || ear.err === 'not-allowed' || ear.err === 'service-not-allowed') && hasMicBridge()) {
             html += '<div class="row" style="gap:8px;margin-bottom:8px">' +
               '<button class="btn ghost grow" data-act="ts-mic-ask">افتح إذن الميكروفون</button></div>';
           }
         }
-        if (ts.heard && !isSurah) {
+        if (ts.heard && ts.mode === 'ear') {
           html += '<div class="mini muted" style="margin-bottom:4px">اللي سمعته:</div>' +
             '<div class="ayah-box" style="min-height:44px;font-size:15px">' + esc(ts.heard) + '</div>';
         }
       }
     }
 
-    if (isSurah && ts.surahRes) {
-      var r = ts.surahRes;
+    if ((isSurah || isRange) && ts.multiRes) {
+      var r = ts.multiRes;
       html += '<div class="score"><div class="pct">' + r.pct + '%</div>' +
         '<div class="bar"><i style="width:' + r.pct + '%"></i></div></div>';
-      html += '<div class="mini">' + nWord(r.ok) + ' مطابق من ' + nWord(r.total) + ' كلمة في السورة' +
+      html += '<div class="mini">' + nWord(r.ok) + ' مطابق من ' + nWord(r.total) + ' كلمة' +
+        (isRange ? ' في الآيات من ' + arNum(r.from) + ' إلى ' + arNum(r.to) : ' في السورة') +
         (r.near ? ' · ' + nWord(r.near) + ' قريب' : '') + '.</div>';
       html += '<div class="legend"><span><b style="color:#b9f5a5">أخضر</b> مطابق</span>' +
         '<span><b style="color:#ffd875">أصفر</b> قريب</span>' +
@@ -720,7 +750,7 @@
           '</div>';
       });
       html += '</div>';
-    } else if (!isSurah && ts.result) {
+    } else if (ts.result) {
       html += '<div class="score"><div class="pct">' + ts.result.pct + '%</div>' +
         '<div class="bar"><i style="width:' + ts.result.pct + '%"></i></div></div>';
       html += '<div class="mini">' + nWord(ts.result.ok) + ' مطابق من ' + nWord(ts.result.total) +
@@ -734,15 +764,15 @@
     }
 
     html += '<div class="divider"></div>';
-    if (ts.mode === 'ear' || ts.mode === 'surah') {
+    if (byEar) {
       html += '<div class="mini" style="line-height:1.8;color:#ffd875">التصحيح بالسمع محتاج إنترنت.</div>' +
         '<div class="mini muted" style="line-height:1.8">ده مساعد سماع آلي بيقارن اللي المتصفح سمعه ' +
-        (isSurah ? 'بنص السورة' : 'بنص الآية') + '. ' +
+        (isRange ? 'بنص الآيات اللي اخترتها' : (isSurah ? 'بنص السورة' : 'بنص الآية')) + '. ' +
         'مش حكم على التجويد ولا على دقة حفظك: التعرف على الكلام بيغلط لوحده، ولو الكلمة اتعلّمت بأحمر ' +
         'ممكن تكون هي اللي سمعها غلط.</div>';
     } else {
       html += '<div class="mini muted" style="line-height:1.8">التصحيح بيقارن اللي بتكتبه بنص الآية كلمة كلمة. ' +
-        'عايز تسمّع بصوتك؟ فيه «آية واحدة» و«السورة كلها» فوق — بيشتغلوا بإنترنت.</div>';
+        'عايز تسمّع بصوتك؟ دوس «بالسمع» فوق واختار آية واحدة أو من آية لآية أو السورة كلها — بيشتغل بإنترنت.</div>';
     }
     html += '</div>' + CREDIT;
     return html;
@@ -1089,7 +1119,21 @@
     var qi = document.getElementById('q');
     if (qi) { qi.addEventListener('input', function () { q = this.value; render(); var n = document.getElementById('q'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }); }
     var tsSel = document.getElementById('tsSurah');
-    if (tsSel) tsSel.addEventListener('change', function () { earCancel(); ts.heard = ''; ts.surah = Number(this.value); ts.ayah = 1; ts.result = null; ts.surahRes = null; ts.typed = ''; ts.revealed = true; render(); });
+    if (tsSel) tsSel.addEventListener('change', function () { earCancel(); ts.heard = ''; ts.surah = Number(this.value); ts.ayah = 1; ts.from = 1; ts.to = 1; ts.result = null; ts.multiRes = null; ts.typed = ''; ts.revealed = true; render(); });
+    var tsF = document.getElementById('tsFrom');
+    if (tsF) tsF.addEventListener('change', function () {
+      earCancel(); ts.heard = ''; ts.multiRes = null;
+      ts.from = Number(this.value) || 1;
+      if (ts.to < ts.from) ts.to = ts.from;
+      render();
+    });
+    var tsT = document.getElementById('tsTo');
+    if (tsT) tsT.addEventListener('change', function () {
+      earCancel(); ts.heard = ''; ts.multiRes = null;
+      ts.to = Number(this.value) || 1;
+      if (ts.from > ts.to) ts.from = ts.to;
+      render();
+    });
     var tsA = document.getElementById('tsAyah');
     if (tsA) tsA.addEventListener('change', function () { earCancel(); ts.heard = ''; ts.ayah = Number(this.value); ts.result = null; ts.typed = ''; ts.revealed = true; render(); });
     var tsi = document.getElementById('tsInput');
@@ -1165,9 +1209,11 @@
       ts.ayah = ts.ayah < list.length ? ts.ayah + 1 : 1;
       ts.result = null; ts.typed = ''; ts.revealed = true; render(); return;
     }
-    if (act === 'ts-mode-typed') { earCancel(); ts.mode = 'typed'; ts.heard = ''; ts.surahRes = null; render(); return; }
-    if (act === 'ts-mode-ear') { earCancel(); ts.mode = 'ear'; ts.result = null; ts.surahRes = null; ts.typed = ''; ts.heard = ''; render(); return; }
-    if (act === 'ts-mode-surah') { earCancel(); ts.mode = 'surah'; ts.result = null; ts.surahRes = null; ts.typed = ''; ts.heard = ''; render(); return; }
+    if (act === 'ts-mode-typed') { earCancel(); ts.mode = 'typed'; ts.heard = ''; ts.multiRes = null; render(); return; }
+    if (act === 'ts-mode-ear') { earCancel(); if (ts.mode === 'typed') ts.mode = 'ear'; ts.result = null; ts.multiRes = null; ts.typed = ''; ts.heard = ''; render(); return; }
+    if (act === 'ts-scope-ayah') { earCancel(); ts.mode = 'ear'; ts.result = null; ts.multiRes = null; ts.heard = ''; render(); return; }
+    if (act === 'ts-scope-range') { earCancel(); ts.mode = 'range'; ts.from = ts.ayah; ts.to = ts.ayah; ts.result = null; ts.multiRes = null; ts.heard = ''; render(); return; }
+    if (act === 'ts-scope-surah') { earCancel(); ts.mode = 'surah'; ts.result = null; ts.multiRes = null; ts.heard = ''; render(); return; }
     if (act === 'ts-listen') { requestMic(); return; }
     if (act === 'ts-mic-ask') { askMicNative(); return; }
     if (act === 'ts-chrome') { openInChrome(); return; }
