@@ -1187,15 +1187,6 @@
     if (act === 'toggle-tafsir') { prefs.tafsir = !prefs.tafsir; savePrefs(); render(); return; }
     if (act === 'pick-reciter') { openSheet(pickerSheet('')); return; }
     if (act === 'lf-pick') { openSheet(followSheet()); return; }
-    if (act === 'lf-use') {
-      var rid = Number(el.dataset.id);
-      for (var ri = 0; ri < RECITERS.length; ri++) {
-        if (RECITERS[ri].id === rid) { prefs.reciterId = rid; prefs.moshafIdx = 0; break; }
-      }
-      savePrefs(); closeSheet();
-      if (window.LISTEN_FOLLOW.start(reciterObj(), moshafObj())) render();
-      return;
-    }
     if (act === 'lf-start') {
       if (window.APP_AUDIO) { try { window.APP_AUDIO.pause(); } catch (e) {} }
       if (window.LISTEN_FOLLOW && window.LISTEN_FOLLOW.start(reciterObj(), moshafObj())) { render(); }
@@ -1371,6 +1362,16 @@
       return;
     }
     if (e.target.closest('[data-act="use-gps"]')) { doGps(); return; }
+    var use = e.target.closest('[data-act="lf-use"]');
+    if (use) {
+      var rid = Number(use.dataset.id);
+      for (var ri = 0; ri < RECITERS.length; ri++) {
+        if (RECITERS[ri].id === rid) { prefs.reciterId = rid; prefs.moshafIdx = 0; break; }
+      }
+      savePrefs(); closeSheet();
+      if (window.LISTEN_FOLLOW && window.LISTEN_FOLLOW.start(reciterObj(), moshafObj())) render();
+      return;
+    }
     var row = e.target.closest('[data-act="pick-reciter-row"]');
     if (row) {
       prefs.reciterId = Number(row.dataset.id);
