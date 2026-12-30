@@ -258,11 +258,18 @@
       '<button class="btn sm gold" data-act="pick-reciter">' + I('search') + ' تغيير</button></div></div>';
     var lf = window.LISTEN_FOLLOW;
     if (lf && lf.active()) return html + lf.panelHTML();
-    var ed = lf ? lf.editionFor(r) : null;
+    var src = lf ? lf.sourceFor(r, m) : null;
     html += '<div class="card lf-cta"><div class="row between">' +
       '<div class="grow"><b style="font-size:14px">تلاوة مع متابعة الصفحة</b>' +
-      '<div class="mini muted">' + (ed ? 'الصفحة تتحرك مع الآية اللي بتتقرا، والآية الحالية عليها تظليل خفيف.' : 'القارئ ده مش متاح آية بآية — اختر قارئاً آخر للمتابعة.') + '</div></div>' +
-      '<button class="btn sm gold" data-act="lf-start"' + (ed ? '' : ' disabled') + '>▶ ابدأ</button></div></div>';
+      '<div class="mini muted">' + (src
+        ? 'الصفحة تتحرك مع الآية اللي بتتقرا، والآية الحالية عليها تظليل خفيف.'
+        : 'القارئ ده مالوش تسجيل آية بآية في أي مصدر — تقدر تسمعه سورة كاملة، أو تختار قارئ للمتابعة.') + '</div></div>' +
+      (src
+        ? '<button class="btn sm gold" data-act="lf-start">▶ ابدأ</button>'
+        : '<button class="btn sm gold" data-act="lf-pick">اختار قارئ</button>') +
+      '</div>' +
+      (src ? '<div class="mini muted" style="margin-top:8px;opacity:.75">الصوت آية بآية من everyayah.com</div>' : '') +
+      '</div>';
     html += surahListHTML('listen');
     return html;
   }
@@ -1179,9 +1186,19 @@
     if (act === 'back-list') { openSurah = null; render(); return; }
     if (act === 'toggle-tafsir') { prefs.tafsir = !prefs.tafsir; savePrefs(); render(); return; }
     if (act === 'pick-reciter') { openSheet(pickerSheet('')); return; }
+    if (act === 'lf-pick') { openSheet(followSheet()); return; }
+    if (act === 'lf-use') {
+      var rid = Number(el.dataset.id);
+      for (var ri = 0; ri < RECITERS.length; ri++) {
+        if (RECITERS[ri].id === rid) { prefs.reciterId = rid; prefs.moshafIdx = 0; break; }
+      }
+      savePrefs(); closeSheet();
+      if (window.LISTEN_FOLLOW.start(reciterObj(), moshafObj())) render();
+      return;
+    }
     if (act === 'lf-start') {
       if (window.APP_AUDIO) { try { window.APP_AUDIO.pause(); } catch (e) {} }
-      if (window.LISTEN_FOLLOW && window.LISTEN_FOLLOW.start(reciterObj())) { render(); }
+      if (window.LISTEN_FOLLOW && window.LISTEN_FOLLOW.start(reciterObj(), moshafObj())) { render(); }
       else { render(); }
       return;
     }
@@ -1282,6 +1299,24 @@
     }
     return out;
   }
+  /* قرّاء عندهم تسجيل آية بآية — بنختار منهم للمتابعة */
+  function followSheet() {
+    var lf = window.LISTEN_FOLLOW;
+    var list = (window.RECITERS || []).filter(function (r) { return lf && lf.supports(r, r.moshaf && r.moshaf[0]); });
+    var html = '<h3>قرّاء بيدعموا متابعة الصفحة</h3>' +
+      '<div class="mini muted" style="margin:0 0 10px">' + arNum(list.length) + ' قارئ عندهم تسجيل آية بآية. ' +
+      'لو اخترت واحد، التلاوة هتبدأ من الصفحة اللي انت واقف عليها.</div>' +
+      '<div style="max-height:52dvh;overflow:auto">';
+    list.forEach(function (r) {
+      html += '<div class="surah" data-act="lf-use" data-id="' + r.id + '">' +
+        '<div class="info"><b>' + esc(r.name) + '</b><span>' + esc(moshafLabel(r.moshaf[0])) + '</span></div>' +
+        '</div>';
+    });
+    html += '</div><div class="actions" style="margin-top:12px">' +
+      '<button class="btn ghost" data-act="close-about">إلغاء</button></div>';
+    return html;
+  }
+
   function pickerSheet(filter) {
     var list = flatReciters(filter);
     var html = '<h3>اختار القارئ</h3>' +
@@ -1290,9 +1325,11 @@
       '<div id="rlist" style="max-height:52dvh;overflow:auto">';
     list.slice(0, 400).forEach(function (x) {
       var sel = x.r.id === prefs.reciterId && x.idx === prefs.moshafIdx;
+      var canFollow = window.LISTEN_FOLLOW && window.LISTEN_FOLLOW.supports(x.r, x.m);
       html += '<div class="surah' + (sel ? ' active' : '') + '" data-act="pick-reciter-row" data-id="' + x.r.id + '" data-idx="' + x.idx + '">' +
         (sel ? '<div class="no">✓</div>' : '') +
         '<div class="info"><b>' + esc(x.r.name) + '</b><span>' + esc(moshafLabel(x.m)) + '</span></div>' +
+        (canFollow ? '<div class="mini" style="color:#ffd875;font-size:11px;white-space:nowrap">متابعة</div>' : '') +
         '</div>';
     });
     if (!list.length) html += '<div class="mini muted">مفيش قارئ بالاسم ده</div>';
