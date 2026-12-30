@@ -444,25 +444,30 @@
   /* إذن الميكروفون في التطبيق: بنسأل الجسر الأول، وبنسيب اللمسة تفضل موجودة */
   function hasMicBridge() { return !!(window.NoorApp && window.NoorApp.hasMic && window.NoorApp.askMic); }
   var micAsked = false;
-  window.NOOR_MIC_RESULT = function (ok) {
+  function openAppSettings() {
+    try { if (window.NoorApp && window.NoorApp.openAppSettings) window.NoorApp.openAppSettings(); } catch (e) {}
+  }
+  /* النتيجة بتيجي من أندرويد: ok = الإذن اتفتح، canAsk = أندرويد لسه بيسمح بطلب تاني */
+  window.NOOR_MIC_RESULT = function (ok, canAsk) {
     micAsked = false;
-    ear.err = ok ? 'granted' : 'denied';
+    if (ok) { ear.err = 'granted'; toast(earErrText()); render(); return; }
+    ear.err = 'denied';
     toast(earErrText());
     render();
+    if (canAsk === false) openAppSettings();   /* مرفوض نهائي: نوديه على إعدادات التطبيق */
   };
+  /* بيطلب الإذن من أندرويد؛ ولو مافيش رد خالص بنفتح الإعدادات */
+  function askMicNative() {
+    if (!hasMicBridge() || micAsked) return;
+    micAsked = true;
+    try { window.NoorApp.askMic(); } catch (e) { micAsked = false; openAppSettings(); return; }
+    setTimeout(function () { if (micAsked) { micAsked = false; openAppSettings(); } }, 30000);
+  }
   function requestMic() {
     if (hasMicBridge()) {
       var granted = false;
       try { granted = !!window.NoorApp.hasMic(); } catch (e) { granted = true; }
-      if (!granted) {
-        if (micAsked) return;
-        micAsked = true;
-        try { window.NoorApp.askMic(); } catch (e) { micAsked = false; }
-        setTimeout(function () {
-          if (micAsked) { micAsked = false; ear.err = 'denied'; toast(earErrText()); render(); }
-        }, 30000);
-        return;
-      }
+      if (!granted) { askMicNative(); return; }
     }
     earStart();
   }
@@ -586,6 +591,10 @@
           '<button class="btn gold grow" data-act="ts-listen">🎤 اسمع تسميعي</button></div>';
         if (ear.err && !ts.result) {
           html += '<div class="mini" style="color:#ffd875;margin-bottom:8px;line-height:1.8">' + esc(earErrText()) + '.</div>';
+          if ((ear.err === 'denied' || ear.err === 'not-allowed' || ear.err === 'service-not-allowed') && hasMicBridge()) {
+            html += '<div class="row" style="gap:8px;margin-bottom:8px">' +
+              '<button class="btn ghost grow" data-act="ts-mic-ask">افتح إذن الميكروفون</button></div>';
+          }
         }
         if (ts.heard) {
           html += '<div class="mini muted" style="margin-bottom:4px">اللي سمعته:</div>' +
@@ -1041,6 +1050,7 @@
     if (act === 'ts-mode-typed') { earCancel(); ts.mode = 'typed'; ts.heard = ''; render(); return; }
     if (act === 'ts-mode-ear') { ts.mode = 'ear'; ts.result = null; ts.typed = ''; render(); return; }
     if (act === 'ts-listen') { requestMic(); return; }
+    if (act === 'ts-mic-ask') { askMicNative(); return; }
     if (act === 'ts-chrome') { openInChrome(); return; }
     if (act === 'ts-stop') { earStop(); return; }
     if (act === 'ts-check') {

@@ -87,7 +87,7 @@ public class MainActivity extends Activity {
                                     if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(r)) { audio = true; break; }
                                 }
                             }
-                            if (audio && hasMic()) request.grant(new String[] { PermissionRequest.RESOURCE_AUDIO_CAPTURE });
+                            if (audio && micGranted()) request.grant(new String[] { PermissionRequest.RESOURCE_AUDIO_CAPTURE });
                             else request.deny();
                         } catch (Exception e) { }
                     }
@@ -119,13 +119,18 @@ public class MainActivity extends Activity {
         public void askMic() {
             runOnUiThread(new Runnable() {
                 public void run() {
-                    if (micGranted()) { micResult(true); return; }
-                    if (Build.VERSION.SDK_INT < 23) { micResult(true); return; }
+                    if (micGranted()) { micResult(true, true); return; }
+                    if (Build.VERSION.SDK_INT < 23) { micResult(true, true); return; }
                     try {
                         requestPermissions(new String[] { android.Manifest.permission.RECORD_AUDIO }, REQ_MIC);
-                    } catch (Exception e) { micResult(false); }
+                    } catch (Exception e) { micResult(false, false); }
                 }
             });
+        }
+
+        @JavascriptInterface
+        public void openAppSettings() {
+            runOnUiThread(new Runnable() { public void run() { MainActivity.this.openAppSettings(); } });
         }
     }
 
@@ -141,18 +146,38 @@ public class MainActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int code, String[] perms, int[] res) {
         super.onRequestPermissionsResult(code, perms, res);
-        if (code == REQ_MIC) micResult(res != null && res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED);
+        if (code != REQ_MIC) return;
+        boolean ok = res != null && res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED;
+        boolean canAsk = true;
+        if (!ok && Build.VERSION.SDK_INT >= 23) {
+            try {
+                /* false معناها «متسألنيش تاني»: مفيش داعي نطلب تاني، نروح للإعدادات */
+                canAsk = shouldShowRequestPermissionRationale(android.Manifest.permission.RECORD_AUDIO);
+            } catch (Exception e) { }
+        }
+        micResult(ok, canAsk);
     }
 
-    private void micResult(final boolean ok) {
+    private void micResult(final boolean ok, final boolean canAsk) {
         if (web == null) return;
         web.post(new Runnable() {
             public void run() {
                 try {
-                    web.evaluateJavascript("window.NOOR_MIC_RESULT&&window.NOOR_MIC_RESULT(" + (ok ? "true" : "false") + ");", null);
+                    web.evaluateJavascript("window.NOOR_MIC_RESULT&&window.NOOR_MIC_RESULT("
+                            + (ok ? "true" : "false") + "," + (canAsk ? "true" : "false") + ");", null);
                 } catch (Exception e) { }
             }
         });
+    }
+
+    /* صفحة أذونات التطبيق نفسه — الباكدج بيتجاب من التطبيق، مش من الصفحة */
+    private void openAppSettings() {
+        try {
+            Intent i = new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+            i.setData(Uri.parse("package:" + getPackageName()));
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(i);
+        } catch (Exception e) { }
     }
 
     private void openExternal(String url) {
