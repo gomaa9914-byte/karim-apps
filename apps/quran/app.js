@@ -403,6 +403,8 @@
   }
   function earErrText() {
     var e = ear.err;
+    if (e === 'denied') return 'إذن الميكروفون مرفوض. تقدر تشغّله من إعدادات التليفون: التطبيقات ← نور القرآن ← الأذونات ← الميكروفون';
+    if (e === 'granted') return 'الإذن اتفتح. دوس «اسمع تسميعي» تاني';
     if (e === 'not-allowed' || e === 'service-not-allowed') return 'محتاج إذن الميكروفون';
     if (e === 'network') return 'التعرف على الكلام محتاج إنترنت';
     if (e === 'audio-capture') return 'مفيش ميكروفون متاح';
@@ -438,6 +440,31 @@
     var url = earUrl();
     if (hasBridge()) { try { window.NoorApp.openInChrome(url); return; } catch (e) {} }
     try { window.open(url, '_blank'); } catch (e) {}
+  }
+  /* إذن الميكروفون في التطبيق: بنسأل الجسر الأول، وبنسيب اللمسة تفضل موجودة */
+  function hasMicBridge() { return !!(window.NoorApp && window.NoorApp.hasMic && window.NoorApp.askMic); }
+  var micAsked = false;
+  window.NOOR_MIC_RESULT = function (ok) {
+    micAsked = false;
+    ear.err = ok ? 'granted' : 'denied';
+    toast(earErrText());
+    render();
+  };
+  function requestMic() {
+    if (hasMicBridge()) {
+      var granted = false;
+      try { granted = !!window.NoorApp.hasMic(); } catch (e) { granted = true; }
+      if (!granted) {
+        if (micAsked) return;
+        micAsked = true;
+        try { window.NoorApp.askMic(); } catch (e) { micAsked = false; }
+        setTimeout(function () {
+          if (micAsked) { micAsked = false; ear.err = 'denied'; toast(earErrText()); render(); }
+        }, 30000);
+        return;
+      }
+    }
+    earStart();
   }
   function earStart() {
     var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -1013,7 +1040,7 @@
     }
     if (act === 'ts-mode-typed') { earCancel(); ts.mode = 'typed'; ts.heard = ''; render(); return; }
     if (act === 'ts-mode-ear') { ts.mode = 'ear'; ts.result = null; ts.typed = ''; render(); return; }
-    if (act === 'ts-listen') { earStart(); return; }
+    if (act === 'ts-listen') { requestMic(); return; }
     if (act === 'ts-chrome') { openInChrome(); return; }
     if (act === 'ts-stop') { earStop(); return; }
     if (act === 'ts-check') {

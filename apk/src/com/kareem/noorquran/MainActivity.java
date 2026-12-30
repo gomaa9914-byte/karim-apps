@@ -3,9 +3,12 @@ package com.kareem.noorquran;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.webkit.JavascriptInterface;
+import android.webkit.PermissionRequest;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
@@ -71,7 +74,26 @@ public class MainActivity extends Activity {
                 return serve(path);
             }
         });
-        web.setWebChromeClient(new WebChromeClient());
+        web.setWebChromeClient(new WebChromeClient() {
+            /* الميكروفون: من غير المعالج ده الـ WebView بيرفض أي طلب صوت */
+            @Override
+            public void onPermissionRequest(final PermissionRequest request) {
+                runOnUiThread(new Runnable() {
+                    public void run() {
+                        try {
+                            boolean audio = false;
+                            if (request != null && request.getResources() != null) {
+                                for (String r : request.getResources()) {
+                                    if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(r)) { audio = true; break; }
+                                }
+                            }
+                            if (audio && hasMic()) request.grant(new String[] { PermissionRequest.RESOURCE_AUDIO_CAPTURE });
+                            else request.deny();
+                        } catch (Exception e) { }
+                    }
+                });
+            }
+        });
         web.addJavascriptInterface(new ChromeBridge(), "NoorApp");
         web.loadUrl("https://" + HOST + "/" + ENTRY);
         setContentView(web);
@@ -79,12 +101,58 @@ public class MainActivity extends Activity {
         new Thread(new Runnable() { public void run() { checkForUpdate(); } }).start();
     }
 
-    /* التعرف على الكلام مش موجود في WebView: الصفحة بتطلب مننا نفتح نفسها في كروم */
+    /* جسر الصفحة: فتح كروم، وإذن الميكروفون */
     public class ChromeBridge {
         @JavascriptInterface
         public void openInChrome(final String url) {
             runOnUiThread(new Runnable() { public void run() { openExternal(url); } });
         }
+
+        /* بيتسأل قبل ما التسجيل يبدأ، بشكل متزامن عشان لمسة الزرار تفضل موجودة */
+        @JavascriptInterface
+        public boolean hasMic() {
+            return micGranted();
+        }
+
+        /* بيطلب إذن النظام، وبعدها بينده window.NOOR_MIC_RESULT(true/false) */
+        @JavascriptInterface
+        public void askMic() {
+            runOnUiThread(new Runnable() {
+                public void run() {
+                    if (micGranted()) { micResult(true); return; }
+                    if (Build.VERSION.SDK_INT < 23) { micResult(true); return; }
+                    try {
+                        requestPermissions(new String[] { android.Manifest.permission.RECORD_AUDIO }, REQ_MIC);
+                    } catch (Exception e) { micResult(false); }
+                }
+            });
+        }
+    }
+
+    static final int REQ_MIC = 41;
+
+    private boolean micGranted() {
+        if (Build.VERSION.SDK_INT < 23) return true;
+        try {
+            return checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
+        } catch (Exception e) { return false; }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int code, String[] perms, int[] res) {
+        super.onRequestPermissionsResult(code, perms, res);
+        if (code == REQ_MIC) micResult(res != null && res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED);
+    }
+
+    private void micResult(final boolean ok) {
+        if (web == null) return;
+        web.post(new Runnable() {
+            public void run() {
+                try {
+                    web.evaluateJavascript("window.NOOR_MIC_RESULT&&window.NOOR_MIC_RESULT(" + (ok ? "true" : "false") + ");", null);
+                } catch (Exception e) { }
+            }
+        });
     }
 
     private void openExternal(String url) {
