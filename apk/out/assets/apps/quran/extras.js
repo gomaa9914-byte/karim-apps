@@ -175,6 +175,9 @@
       });
       tsSave();
     }
+    if (typeof o.size === 'number' && window.MUSHAF_PAGE && window.MUSHAF_PAGE.setSizeIndex) {
+      window.MUSHAF_PAGE.setSizeIndex(o.size);
+    }
     var fastN = 0;
     if (o.fasting && window.QURAN_FAST) fastN = window.QURAN_FAST.importData(o.fasting) || 0;
     try {

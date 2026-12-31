@@ -564,6 +564,7 @@
       btn('juz-index', 'الأجزاء', 'list', 'الفهرس بالأجزاء') +
       btn('share', 'مشاركة', 'share', 'مشاركة الصفحة') +
       btn('adhkar', 'الأذكار', 'star', 'الأذكار') +
+      btn('surah-index', 'السور', 'list', 'فهرس السور') +
       '</div>' +
       btn('tools-pin', '', 'lock', 'ثبّت الشريط مفتوح', 'mtool-pin');
   }
@@ -604,7 +605,30 @@
           'placeholder="ابحث عن سورة بالاسم أو الرقم" aria-label="بحث عن سورة">' +
         '<div class="msq-list" id="msqList" hidden></div>' +
       '</div>' +
+      '<div class="mfont">' +
+        '<button class="mfont-b" data-act="font-minus" aria-label="تصغير خط المصحف">&minus;</button>' +
+        '<span class="mfont-l" id="mfontLvl" aria-label="مستوى خط المصحف">' + arNum(st.size + 1) + '</span>' +
+        '<button class="mfont-b" data-act="font-plus" aria-label="تكبير خط المصحف">+</button>' +
+      '</div>' +
     '</div>';
+  }
+
+  /* حجم خط المصحف: 5 مستويات، بيتحفظ وبيتنقل مع نسخة الاحتياط */
+  function syncFontLvl() {
+    var el = document.getElementById('mfontLvl');
+    if (el) el.textContent = arNum(st.size + 1);
+    var mn = document.querySelector('[data-act=font-minus]');
+    var mx = document.querySelector('[data-act=font-plus]');
+    if (mn) mn.classList.toggle('dim', st.size <= 0);
+    if (mx) mx.classList.toggle('dim', st.size >= SIZES.length - 1);
+  }
+  function setSize(i) {
+    st.size = Math.min(SIZES.length - 1, Math.max(0, Number(i) || 0));
+    savePrefs();
+    sizePage();
+    paintPage(st.page);
+    applyZoom();
+    syncFontLvl();
   }
 
   function view() {
@@ -653,7 +677,7 @@
   }
 
   function afterRender() {
-    sizePage(); paintPage(st.page); applyZoom(); bindStage(); bindChrome(); setTools(st.toolsOpen);
+    sizePage(); paintPage(st.page); applyZoom(); bindStage(); bindChrome(); setTools(st.toolsOpen); syncFontLvl();
     // الخط لازم يكون محمّل قبل قياس الكلمات، وإلا القياس يطلع بالخط البديل والصفحة تفيض
     if (document.fonts && document.fonts.load) {
       try {
@@ -880,7 +904,9 @@
     esc: esc,
     verseAt: verseAt,
     surahBand: surahBand,
-    sizeUp: function () { st.size = Math.min(SIZES.length - 1, st.size + 1); savePrefs(); paintPage(st.page); },
-    sizeDown: function () { st.size = Math.max(0, st.size - 1); savePrefs(); paintPage(st.page); }
+    sizeUp: function () { setSize(st.size + 1); },
+    sizeDown: function () { setSize(st.size - 1); },
+    setSizeIndex: function (i) { setSize(i); },
+    sizeIndex: function () { return st.size; }
   };
 })();

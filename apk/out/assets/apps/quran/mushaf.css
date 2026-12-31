@@ -142,6 +142,21 @@
   text-underline-offset: 3px;
 }
 
+/* حجم خط المصحف في شريط البحث */
+.msearch { display: flex; align-items: center; gap: 6px; }
+.msearch .msq-wrap { flex: 1 1 auto; min-width: 0; }
+.mfont { flex: 0 0 auto; display: flex; align-items: center; gap: 2px; }
+.mfont-b {
+  width: 34px; height: 34px; border-radius: 10px; border: 1px solid rgba(255,255,255,.14);
+  background: rgba(255,255,255,.07); color: #ffd875; font-size: 17px; font-weight: 800;
+  font-family: inherit; line-height: 1;
+}
+.mfont-b:active { background: rgba(233,185,73,.22); }
+.mfont-b.dim { color: #6f8a84; }
+.mfont-l {
+  min-width: 20px; text-align: center; font-size: 12px; font-weight: 800; color: #9fc4bb;
+}
+
 /* شريط الأدوات فوق: طبقة فوق الصفحة، بتظهر وتختفي من غير ما تحرك النص */
 .mtopbar {
   position: fixed; left: 0; right: 0; top: 0; z-index: 45;
