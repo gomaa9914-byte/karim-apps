@@ -269,6 +269,99 @@ public class MainActivity extends Activity {
             });
         }
 
+
+        /* ---------- الفحص: الحالة الحقيقية على الموبايل ---------- */
+        @JavascriptInterface
+        public String diag() {
+            try {
+                org.json.JSONObject o = new org.json.JSONObject();
+                o.put("sdk", Build.VERSION.SDK_INT);
+                o.put("rel", Build.VERSION.RELEASE == null ? "" : Build.VERSION.RELEASE);
+                o.put("dev", (Build.MANUFACTURER == null ? "" : Build.MANUFACTURER) + " " + (Build.MODEL == null ? "" : Build.MODEL));
+                o.put("notif", Notifications.allowed(MainActivity.this));
+                o.put("exact", Reminders.canExact(MainActivity.this));
+                boolean batt = true;
+                try {
+                    PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
+                    batt = pm != null && pm.isIgnoringBatteryOptimizations(getPackageName());
+                } catch (Exception e) { }
+                o.put("battery", batt);
+                o.put("armed", Reminders.count(MainActivity.this));
+                JSONObject nx = Reminders.next(MainActivity.this);
+                if (nx != null) {
+                    o.put("nextAt", nx.optLong("at", 0));
+                    o.put("nextLabel", nx.optString("label", ""));
+                    o.put("nextKind", nx.optString("kind", ""));
+                }
+                o.put("ver", versionName());
+                return o.toString();
+            } catch (Exception e) { return "{}"; }
+        }
+
+        /* حالة قناة الإشعار نفسها: مفتوحة؟ صوتها موجود؟ */
+        @JavascriptInterface
+        public String chanState(String kind, String key) {
+            try { return Notifications.channelState(MainActivity.this, kind, key); } catch (Exception e) { return "{}"; }
+        }
+
+        /* منبه تجربة حقيقي بعد ثواني — نفس مسار منبه الصلاة */
+        @JavascriptInterface
+        public long testAlarm(String kind, String key, int secs) {
+            try { return Reminders.armTest(MainActivity.this, kind, "تجربة", key, secs); } catch (Exception e) { return 0; }
+        }
+
+        /* شاشة قناة الإشعار نفسها في إعدادات النظام */
+        @JavascriptInterface
+        public void openChannel(final String kind, final String key) {
+            runOnUiThread(new Runnable() {
+                public void run() {
+                    try {
+                        if (Build.VERSION.SDK_INT >= 26) {
+                            Intent i = new Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS);
+                            i.putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName());
+                            i.putExtra(Settings.EXTRA_CHANNEL_ID, Notifications.channelFor(MainActivity.this, kind, key));
+                            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                            startActivity(i);
+                            return;
+                        }
+                    } catch (Exception e) { }
+                    openNotificationSettings();
+                }
+            });
+        }
+
+        /* التشغيل التلقائي — شاشة ريل مي/أوبو الخاصة، ولو مش موجودة صفحة التطبيق */
+        @JavascriptInterface
+        public void openAutoStart() {
+            runOnUiThread(new Runnable() {
+                public void run() {
+                    String[][] list = {
+                        { "com.coloros.safecenter", "com.coloros.safecenter.permission.startup.StartupAppListActivity" },
+                        { "com.coloros.safecenter", "com.coloros.safecenter.startupapp.StartupAppListActivity" },
+                        { "com.oppo.safe", "com.oppo.safe.permission.startup.StartupAppListActivity" },
+                        { "com.coloros.oppoguardelf", "com.coloros.oppoguardelf.powerclean.PowerUsageModelActivity" },
+                        { "com.oplus.battery", "com.oplus.powermanager.fuelgaue.PowerUsageModelActivity" }
+                    };
+                    for (int k = 0; k < list.length; k++) {
+                        try {
+                            Intent i = new Intent();
+                            i.setComponent(new android.content.ComponentName(list[k][0], list[k][1]));
+                            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                            startActivity(i);
+                            return;
+                        } catch (Exception e) { }
+                    }
+                    openAppSettings();
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public String versionName() {
+            try {
+                return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+            } catch (Exception e) { return ""; }
+        }
         /* تجربة فورية: تنبيه دلوقتي عشان يسمع الصوت من غير ما يستنى ميعاد */
         /* أذان من ملف المستخدم */
         @JavascriptInterface

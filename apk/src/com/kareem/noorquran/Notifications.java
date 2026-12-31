@@ -15,7 +15,11 @@ import android.provider.Settings;
 import java.io.File;
 
 /* قناة لكل صوت: الأذان له أكتر من تسجيل، والإقامة صوتها، ولكل ذكر صوته.
-   أندرويد بيثبّت صوت القناة وقت إنشائها، فأي تغيير في ملف لازم يتغيّر معاه رقم النسخة في اسم القناة. */
+   أندرويد بيثبّت صوت القناة وقت إنشائها، فأي تغيير في ملف لازم يتغيّر معاه رقم النسخة في اسم القناة.
+
+   من 1.23 الصوت نفسه بيتشغّل من AdhanService على مسار المنبه (USAGE_ALARM)،
+   والقناة بتاعة الإشعار بقت صامتة (snd_v1). القنوات القديمة اللي بصوت فضلت
+   عشان التجربة من جوه التطبيق وللاحتياط لو الخدمة ما اشتغلتش. */
 public class Notifications {
     static final String CH_ADHAN_CC0 = "adhan_cc0_v1";
     static final String CH_ADHAN_FAKHRI = "adhan_fakhri_v1";
@@ -25,6 +29,8 @@ public class Notifications {
     static final String CH_IQAMA_VOICE = "iqama_voice_v2";
     static final String CH_FAST = "fasting_v1";
     static final String CH_DHIKR = "dhikr_v1";
+    /* القناة الصامتة: الإشعار بيظهر منها، والصوت جاي من الخدمة */
+    static final String CH_SND = "snd_v1";
 
     static final String[] DHIKR_KEYS = { "salah", "istighfar", "subhan", "tahlil", "baqiyat" };
 
@@ -171,6 +177,8 @@ public class Notifications {
             makeChannel(nm, "dhikr_" + DHIKR_KEYS[i] + "_v1", "تنبيه الذكر — " + names[i],
                     "تنبيه صوتي بذكر " + names[i], res(c, dhikrRes(DHIKR_KEYS[i])), speech);
         }
+        /* القناة اللي بيتنشر منها إشعار التنبيه، والصوت بيتشغّل من الخدمة على مسار المنبه */
+        makeChannel(nm, CH_SND, "تنبيهات الصلاة — صوت كامل", "الأذان والإقامة والذكر بصوت المنبه", null, speech);
     }
 
     public static boolean allowed(Context c) {
@@ -179,12 +187,26 @@ public class Notifications {
         return nm != null && nm.areNotificationsEnabled();
     }
 
-    public static void post(Context c, String kind, String label) { post(c, kind, label, null); }
+    /* حالة قناة معينة كنص JSON — عشان شاشة الفحص تقول الحقيقة */
+    public static String channelState(Context c, String kind, String key) {
+        String id = channelFor(c, kind, key);
+        int imp = -1;
+        boolean snd = false;
+        try {
+            NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm != null && Build.VERSION.SDK_INT >= 26) {
+                NotificationChannel ch = nm.getNotificationChannel(id);
+                if (ch != null) { imp = ch.getImportance(); snd = ch.getSound() != null; }
+            } else if (nm != null) {
+                imp = 3;
+                snd = true;
+            }
+        } catch (Exception e) { }
+        return "{\"id\":\"" + id + "\",\"imp\":" + imp + ",\"snd\":" + snd
+                + ",\"blocked\":" + (imp == NotificationManager.IMPORTANCE_NONE) + "}";
+    }
 
-    public static void post(Context c, String kind, String label, String key) {
-        channels(c);
-        NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
-        if (nm == null) return;
+    public static Notification build(Context c, String kind, String label, String key, boolean quiet, boolean withStop) {
         String k = kind == null ? "adhan" : kind;
         boolean dhikr = "dhikr".equals(k);
         boolean fasting = "fasting".equals(k);
@@ -197,26 +219,49 @@ public class Notifications {
                         : PendingIntent.FLAG_UPDATE_CURRENT);
         Notification.Builder b;
         if (Build.VERSION.SDK_INT >= 26) {
-            b = new Notification.Builder(c, channelFor(c, k, key));
+            b = new Notification.Builder(c, quiet ? CH_SND : channelFor(c, k, key));
         } else {
             b = new Notification.Builder(c);
-            int sr = soundRes(k, key);
-            if ("adhan".equals(k) && "import".equals(key) && importFile(c).exists()) b.setSound(Uri.fromFile(importFile(c)));
-            else if (sr != 0) b.setSound(res(c, sr));
-            else b.setSound(Settings.System.DEFAULT_NOTIFICATION_URI);
+            if (!quiet) {
+                int sr = soundRes(k, key);
+                if ("adhan".equals(k) && "import".equals(key) && importFile(c).exists()) b.setSound(Uri.fromFile(importFile(c)));
+                else if (sr != 0) b.setSound(res(c, sr));
+                else b.setSound(Settings.System.DEFAULT_NOTIFICATION_URI);
+            }
         }
         b.setSmallIcon(R.mipmap.ic_launcher)
                 .setContentTitle(titleFor(k, label))
                 .setContentText(text)
-                .setAutoCancel(true)
+                .setAutoCancel(!withStop)
+                .setOngoing(withStop)
                 .setContentIntent(pi)
                 .setCategory((fasting || dhikr) ? Notification.CATEGORY_REMINDER : Notification.CATEGORY_ALARM)
                 .setPriority(Notification.PRIORITY_HIGH);
         if (dhikr && label != null) {
             b.setStyle(new Notification.BigTextStyle().bigText(label));
         }
+        if (withStop) {
+            Intent st = new Intent(c, AdhanService.class);
+            st.setAction(AdhanService.ACTION_STOP);
+            PendingIntent sp = PendingIntent.getService(c, 9921, st,
+                    Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT
+                            : PendingIntent.FLAG_UPDATE_CURRENT);
+            b.addAction(R.mipmap.ic_launcher, "إيقاف الصوت", sp);
+        }
+        return b.build();
+    }
+
+    public static void post(Context c, String kind, String label) { post(c, kind, label, null, false); }
+
+    public static void post(Context c, String kind, String label, String key) { post(c, kind, label, key, false); }
+
+    public static void post(Context c, String kind, String label, String key, boolean quiet) {
+        channels(c);
+        NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm == null) return;
+        String k = kind == null ? "adhan" : kind;
         try {
-            nm.notify((k + "-" + System.currentTimeMillis() / 1000).hashCode(), b.build());
+            nm.notify((k + "-" + System.currentTimeMillis() / 1000).hashCode(), build(c, k, label, key, quiet, false));
         } catch (Exception e) { }
     }
 }

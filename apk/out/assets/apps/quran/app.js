@@ -1179,13 +1179,84 @@
 
   function pushReminders() {
     if (!hasRemBridge()) return 0;
-    var evs = buildSchedule(7);
+    var evs = buildSchedule(14);
     try { return Number(window.NoorApp.setReminders(JSON.stringify({ events: evs }))) || 0; } catch (e) { return 0; }
   }
 
   function remStatus() {
     if (!hasRemBridge() || !window.NoorApp.reminderStatus) return null;
     try { return JSON.parse(window.NoorApp.reminderStatus()); } catch (e) { return null; }
+  }
+
+  var WDAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+
+  /* الحالة الكاملة من التطبيق: الأذونات + قناة الصوت + المنبهات + أقرب منبه */
+  function remDiag() {
+    if (!window.NoorApp || !window.NoorApp.diag) return null;
+    try { return JSON.parse(window.NoorApp.diag()); } catch (e) { return null; }
+  }
+
+  function clockText(ts) {
+    var d = new Date(ts), h = d.getHours(), m = d.getMinutes();
+    var ap = h < 12 ? 'ص' : 'م', h12 = h % 12;
+    if (h12 === 0) h12 = 12;
+    return arNum(h12) + ':' + two(m) + ' ' + ap;
+  }
+
+  function whenText(ts) {
+    if (!ts) return '';
+    var d = new Date(ts), n = new Date();
+    var day;
+    if (d.toDateString() === n.toDateString()) day = 'النهاردة';
+    else if (d.toDateString() === new Date(n.getTime() + 86400000).toDateString()) day = 'بكرة';
+    else day = WDAYS[d.getDay()] + ' ' + arNum(d.getDate()) + '/' + arNum(d.getMonth() + 1);
+    return day + ' ' + clockText(ts);
+  }
+
+  function diagRow(label, ok, good, bad, act) {
+    return '<div class="frow"><div style="min-width:0"><b style="font-size:12.5px">' + label + '</b>' +
+      '<div class="mini" style="color:' + (ok ? '#b9f5a5' : '#ffd875') + '">' + (ok ? good : bad) + '</div></div>' +
+      (ok ? '' : '<button class="btn sm gold" data-act="' + act + '">اظبطها</button>') + '</div>';
+  }
+
+  /* شاشة الفحص: بتقول الحقيقة عن كل حلقة في السلسلة */
+  function diagBlock() {
+    var d = remDiag();
+    var r = remPrefs();
+    if (!d) return '';
+    var ch = null;
+    try { ch = window.NoorApp.chanState ? JSON.parse(window.NoorApp.chanState('adhan', r.sound)) : null; } catch (e) { ch = null; }
+    var html = '<div class="divider"></div><div class="row between" style="margin-bottom:6px">' +
+      '<b style="font-size:13px">فحص التنبيهات</b><span class="mini muted">' + esc(d.dev || '') + '</span></div>';
+
+    html += diagRow('الإشعارات', !!d.notif, 'مسموحة', 'مقفولة — التنبيه مش هيبان', 'rem-ask-notif');
+    html += diagRow('المنبهات الدقيقة', !!d.exact, 'مسموحة — التنبيه في وقته', 'مش مسموحة — أندرويد ممكن يأخر التنبيه أو يمنعه', 'rem-ask-exact');
+    html += diagRow('توفير البطارية', !!d.battery, 'التطبيق مستثنى', 'مش مستثنى — ريل مي ممكن توقف التطبيق', 'rem-ask-batt');
+    if (ch) {
+      html += diagRow('قناة صوت الأذان', ch.imp > 0, 'مفتوحة', 'مقفولة من إعدادات النظام', 'rem-chan');
+    }
+    html += '<div class="frow"><div style="min-width:0"><b style="font-size:12.5px">المنبهات المتظبطة</b>' +
+      '<div class="mini muted">' + arNum(d.armed || 0) + ' تنبيه على ١٤ يوم جاي</div></div>' +
+      (d.nextAt ? '<span class="mini" style="flex:0 0 auto;text-align:left">الجاي: ' + whenText(d.nextAt) + '<br>' + esc(d.nextLabel || '') + '</span>' : '') + '</div>';
+
+    html += '<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px">' +
+      '<button class="btn sm gold" data-act="rem-t-alarm">جرّب منبه بعد ١٠ ثواني</button>' +
+      '<button class="btn sm ghost" data-act="rem-t-now" data-kind="adhan" data-key="' + r.sound + '">جرّب إشعار دلوقتي</button>' +
+      '</div>';
+    html += '<div class="mini muted" style="margin-top:6px;line-height:1.8">زرار «جرّب منبه» بيحط منبه حقيقي زي منبه الفجر بالظبط. ' +
+      'اقفل الشاشة واستنى ١٠ ثواني — لو رن يبقى المنبه شغال، ولو مرنش يبقى الموبايل واقفله.</div>';
+
+    html += '<div class="divider"></div><b style="font-size:13px">ريل مي / أوبو</b>' +
+      '<div class="mini muted" style="margin:4px 0 6px;line-height:1.9">' +
+      'ريل مي بتقفل التطبيقات اللي في الخلفية، فلازم تعمل التلاتة دول مرة واحدة:' +
+      '<div style="margin-top:4px">التشغيل التلقائي: اسمح للتطبيق.</div>' +
+      '<div>البطارية: خلّيها على «السماح بالنشاط في الخلفية» أو «بدون قيود».</div>' +
+      '<div>قفل التطبيق: افتح قائمة التطبيقات الأخيرة، اضغط مطوّل على التطبيق، واقفله بقفل 🔒.</div></div>' +
+      '<div class="row" style="gap:6px;flex-wrap:wrap">' +
+      '<button class="btn sm ghost" data-act="rem-auto">التشغيل التلقائي</button>' +
+      '<button class="btn sm ghost" data-act="rem-ask-batt">البطارية</button>' +
+      '</div>';
+    return html;
   }
 
   function remCard() {
@@ -1209,6 +1280,7 @@
       if (!st.battery) html += '<button class="btn sm ghost" data-act="rem-ask-batt">استثني من توفير البطارية</button>';
       html += '</div>';
     }
+    html += diagBlock();
     html += '<div class="row between" style="margin-bottom:6px"><b style="font-size:13px">الأذان</b>' +
       '<span class="mini muted">صوت الأذان مع كل صلاة</span></div>';
     html += '<div class="ptimes">';
@@ -1263,7 +1335,7 @@
       '<button class="btn sm gold" data-act="fast-go">قسم الصيام</button></div>';
 
     html += '<div class="mini muted" style="margin-top:10px;line-height:1.9">' +
-      'التنبيه بيشتغل والتطبيق مقفول، لكن أندرويد بيمنع الصوت لو الموبايل على صامت أو في وضع عدم الإزعاج. ' +
+      'التنبيه بيشتغل والتطبيق مقفول. الصوت بيطلع على مسار المنبه، فمش بيتأثر بوضع الصامت — بس وضع عدم الإزعاج لازم يكون مسامح بالمنبهات. ' +
       'التقويم الهجري هنا حسابي وممكن يفرق يوم عن الرؤية، فالأيام البيض ورمضان تأكيدهم من التقويم الرسمي.</div>';
     html += '</div>';
     return html;
@@ -2126,6 +2198,16 @@
     if (act === 'rem-ask-notif') { if (window.NoorApp && window.NoorApp.askNotifications) window.NoorApp.askNotifications(); return; }
     if (act === 'rem-ask-exact') { if (window.NoorApp && window.NoorApp.openExactAlarmSettings) window.NoorApp.openExactAlarmSettings(); return; }
     if (act === 'rem-ask-batt') { if (window.NoorApp && window.NoorApp.openBatterySettings) window.NoorApp.openBatterySettings(); return; }
+    if (act === 'rem-chan') { if (window.NoorApp && window.NoorApp.openChannel) window.NoorApp.openChannel('adhan', remPrefs().sound); return; }
+    if (act === 'rem-auto') { if (window.NoorApp && window.NoorApp.openAutoStart) window.NoorApp.openAutoStart(); return; }
+    if (act === 'rem-t-now') { if (window.NoorApp && window.NoorApp.testReminder) window.NoorApp.testReminder('adhan:' + (el.dataset.key || remPrefs().sound)); return; }
+    if (act === 'rem-t-alarm') {
+      var ra = 0;
+      try { ra = Number(window.NoorApp.testAlarm('adhan', remPrefs().sound, 10)) || 0; } catch (e) { ra = 0; }
+      if (ra) { alert('المنبه اتظبط بعد ١٠ ثواني. اقفل الشاشة واستنى تسمعه.'); }
+      else { alert('مش قادر أظبط المنبه — شوف إذن المنبهات الدقيقة.'); }
+      return;
+    }
     if (act === 'fast-go') { view = 'fast'; render(); return; }
     if (act === 'dz-pick') { var dzp = dhikrPrefs(); dzp.id = el.dataset.k; savePrefs(); pushReminders(); render(); return; }
     if (act === 'dz-toggle') { var dzo = dhikrPrefs(); dzo.on = dzo.on ? 0 : 1; savePrefs(); pushReminders(); render(); return; }
