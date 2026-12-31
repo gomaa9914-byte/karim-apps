@@ -975,12 +975,48 @@
   var PRAYER_KEYS = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
   /* أصوات الأذان المرفقة — كل واحد له قناته وصوته في أندرويد */
   var ADHAN_SOUNDS = [
-    { k: 'fakhri', name: 'صباح فخري', note: 'ويكيميديا كومنز — ملكية عامة · 2:38' },
-    { k: 'beautiful', name: 'أذان جميل', note: 'ويكيميديا كومنز — CC0 · 2:34' },
-    { k: 'cc0', name: 'عاقب عزيز', note: 'ويكيميديا كومنز — CC0' },
-    { k: 'voice', name: 'أذان وإقامة بصوت واحد', note: 'صوت القناة — الإقامة بصيغتها الكاملة' }
+    { k: 'fakhri', name: 'صباح فخري', note: 'ويكيميديا كومنز — ملكية عامة · 2:38', file: 'adhan_fakhri.mp3' },
+    { k: 'beautiful', name: 'أذان جميل', note: 'ويكيميديا كومنز — CC0 · 2:34', file: 'adhan_beautiful.mp3' },
+    { k: 'cc0', name: 'عاقب عزيز', note: 'ويكيميديا كومنز — CC0', file: 'adhan.mp3' },
+    { k: 'voice', name: 'أذان وإقامة بصوت واحد', note: 'صوت القناة — الإقامة بصيغتها الكاملة', file: 'adhan_voice.mp3' }
   ];
   var FAST_DEFAULT = { fajr: 20, dhuhr: 15, asr: 15, maghrib: 5, isha: 15 };
+
+  /* معاينة الصوت جوه التطبيق: على مسار الوسائط، مش على قناة الإشعارات */
+  var pvAudio = null, pvBtn = null;
+  function pvReset() {
+    if (pvBtn) { pvBtn.innerHTML = '&#9654;'; pvBtn.classList.remove('gold'); }
+    pvBtn = null; pvAudio = null;
+  }
+  function pvStop() {
+    if (pvAudio) { try { pvAudio.pause(); } catch (e) {} }
+    pvReset();
+  }
+  function pvMsg(btn, txt) {
+    try {
+      var box = btn && btn.parentNode ? btn.parentNode.querySelector('.pvmsg') : null;
+      if (box) { box.textContent = txt || ''; box.hidden = !txt; }
+      else if (txt) alert(txt);
+    } catch (e) {}
+  }
+  function pvPlay(btn, file) {
+    if (pvAudio && pvBtn === btn) { pvStop(); return; }
+    pvStop();
+    pvMsg(btn, '');
+    try { if (window.APP_AUDIO && !window.APP_AUDIO.paused) window.APP_AUDIO.pause(); } catch (e) {}
+    var a = new Audio('sounds/' + file);
+    a.preload = 'auto';
+    a.volume = 0.85;
+    pvAudio = a; pvBtn = btn;
+    btn.innerHTML = '&#9632;';
+    btn.classList.add('gold');
+    a.onended = function () { if (pvAudio === a) pvReset(); };
+    a.onerror = function () { if (pvAudio === a) { pvReset(); pvMsg(btn, 'مش قادر أشغّل الصوت ده'); } };
+    try {
+      var p = a.play();
+      if (p && p.catch) p.catch(function () { if (pvAudio === a) { pvReset(); pvMsg(btn, 'التشغيل محتاج دوسة تانية'); } });
+    } catch (e) { pvReset(); pvMsg(btn, 'المتصفح مش بيشغّل الصوت ده'); }
+  }
 
   function remPrefs() {
     if (!prefs.rem || typeof prefs.rem !== 'object') prefs.rem = {};
@@ -1198,7 +1234,8 @@
       html += '<div class="frow"><div style="min-width:0"><b>' + esc(sd.name) + '</b>' +
         '<div class="mini muted">' + esc(sd.note) + '</div></div>' +
         '<div class="row" style="gap:5px;flex:0 0 auto">' +
-        '<button class="btn sm ghost" data-act="rem-test" data-kind="adhan:' + sd.k + '" aria-label="جرّب الصوت">&#9654;</button>' +
+        '<button class="btn sm ghost" data-act="pv" data-snd="' + sd.file + '" aria-label="اسمع الأذان">&#9654;</button>' +
+        '<span class="pvmsg mini" hidden></span>' +
         '<button class="btn sm ' + (r.sound === sd.k ? 'gold' : 'ghost') + '" data-act="snd-adhan" data-k="' + sd.k + '">' +
         (r.sound === sd.k ? 'مختار' : 'اختار') + '</button></div></div>';
     });
@@ -1209,11 +1246,12 @@
     html += '<div class="frow"><div style="min-width:0"><b>أذان من ملفك</b>' +
       '<div class="mini muted">' + (impName ? ('مختار: ' + esc(impName)) : 'اختار ملف صوت من الموبايل') + '</div></div>' +
       '<div class="row" style="gap:5px;flex:0 0 auto">' +
-      (impName ? '<button class="btn sm ghost" data-act="rem-test" data-kind="adhan:import" aria-label="جرّب الصوت">&#9654;</button>' : '') +
+      (impName ? '<button class="btn sm ghost" data-act="pv" data-snd="import.mp3" aria-label="اسمع الأذان">&#9654;</button>' : '') +
       '<button class="btn sm ' + (r.sound === 'import' && impName ? 'gold' : 'ghost') + '" data-act="snd-import">' +
       (impName ? (r.sound === 'import' ? 'مختار' : 'اختار') : 'اختار ملف') + '</button></div></div>';
     html += '<div class="row" style="gap:6px;margin-top:8px">' +
-      '<button class="btn sm ghost grow" data-act="rem-test" data-kind="iqama">&#9654; جرّب الإقامة</button></div>';
+      '<button class="btn sm ghost grow" data-act="pv" data-snd="iqama.mp3">&#9654; اسمع الإقامة</button>' +
+      '<span class="pvmsg mini" hidden></span></div>';
 
     html += '<div class="divider"></div>' +
       '<div class="row between" style="gap:8px"><div style="min-width:0"><b style="font-size:13px">الصيام</b>' +
@@ -1685,7 +1723,8 @@
 
     html += '<div class="row" style="gap:6px;margin-top:10px">' +
       '<button class="btn sm ' + (d.on ? 'ghost' : 'gold') + ' grow" data-act="dz-toggle">' + (d.on ? 'وقّف التنبيه' : 'شغّل التنبيه') + '</button>' +
-      '<button class="btn sm ghost grow" data-act="dz-test">جرّب الصوت</button></div>';
+      '<button class="btn sm ghost grow" data-act="pv" data-snd="dhikr_' + d.id + '.mp3">اسمع الذكر</button>' +
+      '<span class="pvmsg mini" hidden></span></div>';
 
     html += '<div class="mini muted" style="margin-top:10px;line-height:1.9">' +
       'التنبيه بيشتغل والتطبيق مقفول، وبيتشغّل بصوت الذكر نفسه، وبيحمل نصه على الشاشة كمان. ' +
@@ -1824,6 +1863,7 @@
   var playerEl = document.getElementById('player');
 
   function render() {
+    try { pvStop(); } catch (e) {}
     document.querySelectorAll('#seg button').forEach(function (b) {
       b.classList.toggle('on', b.dataset.view === view);
     });
@@ -2075,7 +2115,7 @@
     if (act === 'dz-pick') { var dzp = dhikrPrefs(); dzp.id = el.dataset.k; savePrefs(); pushReminders(); render(); return; }
     if (act === 'dz-toggle') { var dzo = dhikrPrefs(); dzo.on = dzo.on ? 0 : 1; savePrefs(); pushReminders(); render(); return; }
     if (act === 'dz-count') { dzCount(); render(); return; }
-    if (act === 'dz-test') { if (window.NoorApp && window.NoorApp.testReminder) window.NoorApp.testReminder('dhikr:' + dhikrPrefs().id); return; }
+    if (act === 'pv') { pvPlay(el, el.dataset.snd); return; }
     if (act === 'fast-toggle') {
       var fk2 = el.dataset.k, fr2 = remPrefs();
       fr2.fast[fk2] = fr2.fast[fk2] ? 0 : 1;

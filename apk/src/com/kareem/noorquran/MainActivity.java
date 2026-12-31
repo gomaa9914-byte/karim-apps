@@ -77,6 +77,11 @@ public class MainActivity extends Activity {
                 String path = req.getUrl().getPath();
                 if (path == null || path.equals("/")) path = "/" + ENTRY;
                 if (path.startsWith("/")) path = path.substring(1);
+                /* معاينة الأصوات جوه التطبيق: بتتقدم من res/raw عشان الـWebView يقدر يشغّلها */
+                if (path.startsWith("apps/quran/sounds/")) {
+                    WebResourceResponse sr = sound(path.substring("apps/quran/sounds/".length()));
+                    if (sr != null) return sr;
+                }
                 return serve(path);
             }
         });
@@ -105,6 +110,42 @@ public class MainActivity extends Activity {
         setContentView(web);
 
         new Thread(new Runnable() { public void run() { checkForUpdate(); } }).start();
+    }
+
+    /* الأصوات للـWebView: اسم الملف في apps/quran/sounds/ -> res/raw */
+    private WebResourceResponse sound(String name) {
+        try {
+            int id = 0;
+            if ("adhan.mp3".equals(name)) id = R.raw.adhan;
+            else if ("adhan_fakhri.mp3".equals(name)) id = R.raw.adhan_fakhri;
+            else if ("adhan_beautiful.mp3".equals(name)) id = R.raw.adhan_beautiful;
+            else if ("adhan_voice.mp3".equals(name)) id = R.raw.adhan_voice;
+            else if ("iqama.mp3".equals(name)) id = R.raw.iqama_voice;
+            else if ("dhikr_salah.mp3".equals(name)) id = R.raw.dhikr_salah;
+            else if ("dhikr_istighfar.mp3".equals(name)) id = R.raw.dhikr_istighfar;
+            else if ("dhikr_subhan.mp3".equals(name)) id = R.raw.dhikr_subhan;
+            else if ("dhikr_tahlil.mp3".equals(name)) id = R.raw.dhikr_tahlil;
+            else if ("dhikr_baqiyat.mp3".equals(name)) id = R.raw.dhikr_baqiyat;
+            else if ("dhikr_chime.mp3".equals(name)) id = R.raw.dhikr_chime;
+            else if ("import.mp3".equals(name)) {
+                File f = Notifications.importFile(this);
+                if (!f.exists() || f.length() < 2000) return null;
+                WebResourceResponse r = new WebResourceResponse("audio/mpeg", null, new FileInputStream(f));
+                Map<String, String> h = new HashMap<String, String>();
+                h.put("Content-Type", "audio/mpeg");
+                h.put("Content-Length", String.valueOf(f.length()));
+                h.put("Accept-Ranges", "none");
+                r.setResponseHeaders(h);
+                return r;
+            }
+            if (id == 0) return null;
+            WebResourceResponse resp = new WebResourceResponse("audio/mpeg", null, getResources().openRawResource(id));
+            Map<String, String> h2 = new HashMap<String, String>();
+            h2.put("Content-Type", "audio/mpeg");
+            h2.put("Accept-Ranges", "none");
+            resp.setResponseHeaders(h2);
+            return resp;
+        } catch (Exception e) { return null; }
     }
 
     /* جسر الصفحة: فتح كروم، وإذن الميكروفون */

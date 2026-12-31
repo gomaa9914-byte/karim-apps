@@ -21,6 +21,8 @@ mkdir -p "$OUT/assets/apps" "$OUT/assets/assets"
 cp -r "$SRC/apps/quran" "$OUT/assets/apps/"
 cp -r "$SRC/assets/"* "$OUT/assets/assets/"
 rm -f "$OUT/assets/apps/quran/index.html.orig" "$OUT/assets/apps/quran/test.html" "$OUT/assets/apps/quran/mushaf.js"
+# الأصوات بتتقدم للـWebView من res/raw عن طريق الـintercept، فمش محتاجين نسخة تانية في assets
+rm -rf "$OUT/assets/apps/quran/sounds"
 grep -o "VERSION = '[^']*'" "$SRC/sw.js" | head -1 | cut -d"'" -f2 > "$OUT/assets/version.txt"
 
 # 2) الموارد والمانيفست
