@@ -613,21 +613,32 @@
     '</div>';
   }
 
-  /* حجم خط المصحف: 5 مستويات، بيتحفظ وبيتنقل مع نسخة الاحتياط */
+  /* حجم خط المصحف = تكبير الصفحة نفسها.
+     الصفحة مطبوعة بـ15 سطر وبتتظبط على ارتفاع الشاشة، فتكبير الخط جوه صندوق ثابت
+     مش بينفع — التكبير بيوسّع الصفحة كلها وبتتسحب، وده نفس مسار التكبير بالإيدين. */
+  var FONT_STEPS = [1, 1.12, 1.26, 1.42, 1.6];
+  function levelOf(s) {
+    var best = 0, bd = 1e9;
+    for (var i = 0; i < FONT_STEPS.length; i++) {
+      var d = Math.abs(FONT_STEPS[i] - s);
+      if (d < bd) { bd = d; best = i; }
+    }
+    return best;
+  }
   function syncFontLvl() {
+    var i = levelOf(zs.s);
     var el = document.getElementById('mfontLvl');
-    if (el) el.textContent = arNum(st.size + 1);
+    if (el) el.textContent = arNum(i + 1);
     var mn = document.querySelector('[data-act=font-minus]');
     var mx = document.querySelector('[data-act=font-plus]');
-    if (mn) mn.classList.toggle('dim', st.size <= 0);
-    if (mx) mx.classList.toggle('dim', st.size >= SIZES.length - 1);
+    if (mn) mn.classList.toggle('dim', i <= 0);
+    if (mx) mx.classList.toggle('dim', i >= FONT_STEPS.length - 1);
   }
   function setSize(i) {
-    st.size = Math.min(SIZES.length - 1, Math.max(0, Number(i) || 0));
-    savePrefs();
-    sizePage();
-    paintPage(st.page);
-    applyZoom();
+    i = Math.min(FONT_STEPS.length - 1, Math.max(0, Number(i) || 0));
+    st.size = i;
+    zs.tx = 0; zs.ty = 0;
+    setZoom(FONT_STEPS[i], true);
     syncFontLvl();
   }
 
@@ -904,8 +915,8 @@
     esc: esc,
     verseAt: verseAt,
     surahBand: surahBand,
-    sizeUp: function () { setSize(st.size + 1); },
-    sizeDown: function () { setSize(st.size - 1); },
+    sizeUp: function () { setSize(levelOf(zs.s) + 1); },
+    sizeDown: function () { setSize(levelOf(zs.s) - 1); },
     setSizeIndex: function (i) { setSize(i); },
     sizeIndex: function () { return st.size; }
   };
