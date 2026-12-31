@@ -231,8 +231,9 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void testReminder(final String kind) {
             final String k = kind == null ? "adhan" : kind;
-            final String dk = k.startsWith("dhikr:") ? k.substring(6) : null;
-            final String base = k.startsWith("dhikr:") ? "dhikr" : k;
+            int sep = k.indexOf(':');
+            final String base = sep > 0 ? k.substring(0, sep) : k;
+            final String dk = sep > 0 ? k.substring(sep + 1) : null;
             runOnUiThread(new Runnable() {
                 public void run() { Notifications.post(MainActivity.this, base, "تجربة", dk); }
             });

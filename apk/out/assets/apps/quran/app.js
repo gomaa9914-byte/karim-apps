@@ -973,12 +973,19 @@
 
   /* ================= تنبيهات الصلاة والصيام ================= */
   var PRAYER_KEYS = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
+  /* أصوات الأذان المرفقة — كل واحد له قناته وصوته في أندرويد */
+  var ADHAN_SOUNDS = [
+    { k: 'voice', name: 'أذان وإقامة بصوت واحد', note: 'صوت القناة — الإقامة بصيغتها الكاملة' },
+    { k: 'cc0', name: 'عاقب عزيز', note: 'ويكيميديا كومنز — CC0' },
+    { k: 'fakhri', name: 'صباح فخري', note: 'ويكيميديا كومنز — ملكية عامة' }
+  ];
   var FAST_DEFAULT = { fajr: 20, dhuhr: 15, asr: 15, maghrib: 5, isha: 15 };
 
   function remPrefs() {
     if (!prefs.rem || typeof prefs.rem !== 'object') prefs.rem = {};
     var r = prefs.rem;
     if (typeof r.on !== 'number') r.on = 1;
+    if (r.sound !== 'cc0' && r.sound !== 'fakhri' && r.sound !== 'voice') r.sound = 'voice';
     if (!r.adhan || typeof r.adhan !== 'object') r.adhan = {};
     PRAYER_KEYS.forEach(function (k) { if (typeof r.adhan[k] !== 'number') r.adhan[k] = 1; });
     if (!r.iqama || typeof r.iqama !== 'object') r.iqama = {};
@@ -1093,10 +1100,10 @@
       PRAYER_KEYS.forEach(function (k) {
         var at = atHour(dt, t[k]);
         if (!at) return;
-        if (r.adhan[k]) out.push({ id: 'a-' + stamp + '-' + k, kind: 'adhan', label: NAMES[k], at: at });
+        if (r.adhan[k]) out.push({ id: 'a-' + stamp + '-' + k, kind: 'adhan', dk: r.sound, label: NAMES[k], at: at });
         var off = Number(r.iqama.off[k]) || 0;
         if (r.iqama.on && off > 0) {
-          out.push({ id: 'i-' + stamp + '-' + k, kind: 'iqama', label: NAMES[k], at: at + off * 60000 });
+          out.push({ id: 'i-' + stamp + '-' + k, kind: 'iqama', dk: 'voice', label: NAMES[k], at: at + off * 60000 });
         }
       });
       /* الصيام: رمضان له سحور وإمساك وإفطار، والمستحب له تنبيه بالليل أو مع الفجر */
@@ -1158,8 +1165,6 @@
       if (!st.notif) html += '<button class="btn sm gold" data-act="rem-ask-notif">اسمح بالإشعارات</button>';
       if (!st.exact) html += '<button class="btn sm gold" data-act="rem-ask-exact">اسمح بالمنبهات الدقيقة</button>';
       if (!st.battery) html += '<button class="btn sm ghost" data-act="rem-ask-batt">استثني من توفير البطارية</button>';
-      html += '<button class="btn sm ghost" data-act="rem-test" data-kind="adhan">🔔 جرّب صوت الأذان</button>';
-      html += '<button class="btn sm ghost" data-act="rem-test" data-kind="iqama">🔔 جرّب صوت الإقامة</button>';
       html += '</div>';
     }
     html += '<div class="row between" style="margin-bottom:6px"><b style="font-size:13px">الأذان</b>' +
@@ -1183,6 +1188,19 @@
         }).join('') + '</select></label>';
     });
     html += '</div>';
+
+    html += '<div class="divider"></div><b style="font-size:13px">صوت الأذان</b>' +
+      '<div class="mini muted" style="margin:2px 0 8px">الإقامة بتتقرأ بصيغتها الكاملة بنفس الصوت المختار.</div>';
+    ADHAN_SOUNDS.forEach(function (sd) {
+      html += '<div class="frow"><div style="min-width:0"><b>' + esc(sd.name) + '</b>' +
+        '<div class="mini muted">' + esc(sd.note) + '</div></div>' +
+        '<div class="row" style="gap:5px;flex:0 0 auto">' +
+        '<button class="btn sm ghost" data-act="rem-test" data-kind="adhan:' + sd.k + '" aria-label="جرّب الصوت">&#9654;</button>' +
+        '<button class="btn sm ' + (r.sound === sd.k ? 'gold' : 'ghost') + '" data-act="snd-adhan" data-k="' + sd.k + '">' +
+        (r.sound === sd.k ? 'مختار' : 'اختار') + '</button></div></div>';
+    });
+    html += '<div class="row" style="gap:6px;margin-top:8px">' +
+      '<button class="btn sm ghost grow" data-act="rem-test" data-kind="iqama">&#9654; جرّب الإقامة</button></div>';
 
     html += '<div class="divider"></div>' +
       '<div class="row between" style="gap:8px"><div style="min-width:0"><b style="font-size:13px">الصيام</b>' +
@@ -2026,6 +2044,7 @@
       savePrefs(); pushReminders(); render(); return;
     }
     if (act === 'rem-test') { if (window.NoorApp && window.NoorApp.testReminder) window.NoorApp.testReminder(el.dataset.kind || 'adhan'); return; }
+    if (act === 'snd-adhan') { var rs3 = remPrefs(); rs3.sound = el.dataset.k; savePrefs(); pushReminders(); render(); return; }
     if (act === 'rem-ask-notif') { if (window.NoorApp && window.NoorApp.askNotifications) window.NoorApp.askNotifications(); return; }
     if (act === 'rem-ask-exact') { if (window.NoorApp && window.NoorApp.openExactAlarmSettings) window.NoorApp.openExactAlarmSettings(); return; }
     if (act === 'rem-ask-batt') { if (window.NoorApp && window.NoorApp.openBatterySettings) window.NoorApp.openBatterySettings(); return; }
