@@ -606,9 +606,9 @@
         '<div class="msq-list" id="msqList" hidden></div>' +
       '</div>' +
       '<div class="mfont">' +
-        '<button class="mfont-b" data-act="font-minus" aria-label="تصغير خط المصحف">&minus;</button>' +
-        '<span class="mfont-l" id="mfontLvl" aria-label="مستوى خط المصحف">' + arNum(st.size + 1) + '</span>' +
         '<button class="mfont-b" data-act="font-plus" aria-label="تكبير خط المصحف">+</button>' +
+        '<span class="mfont-l" id="mfontLvl" aria-label="مستوى خط المصحف">' + arNum(st.size + 1) + '</span>' +
+        '<button class="mfont-b" data-act="font-minus" aria-label="تصغير خط المصحف">&minus;</button>' +
       '</div>' +
     '</div>';
   }
