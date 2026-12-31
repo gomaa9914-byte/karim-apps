@@ -8,8 +8,11 @@ import android.content.Context;
 import android.content.Intent;
 import android.media.AudioAttributes;
 import android.net.Uri;
+import android.content.SharedPreferences;
 import android.os.Build;
 import android.provider.Settings;
+
+import java.io.File;
 
 /* قناة لكل صوت: الأذان له أكتر من تسجيل، والإقامة صوتها، ولكل ذكر صوته.
    أندرويد بيثبّت صوت القناة وقت إنشائها، فأي تغيير في ملف لازم يتغيّر معاه رقم النسخة في اسم القناة. */
@@ -17,6 +20,8 @@ public class Notifications {
     static final String CH_ADHAN_CC0 = "adhan_cc0_v1";
     static final String CH_ADHAN_FAKHRI = "adhan_fakhri_v1";
     static final String CH_ADHAN_VOICE = "adhan_voice_v1";
+    static final String CH_ADHAN_BEAUTIFUL = "adhan_beautiful_v1";
+    static final String SND_PREF = "noorquran_sound";
     static final String CH_IQAMA_VOICE = "iqama_voice_v2";
     static final String CH_FAST = "fasting_v1";
     static final String CH_DHIKR = "dhikr_v1";
@@ -44,13 +49,74 @@ public class Notifications {
         return R.raw.adhan_voice;
     }
 
+    /* ملف الأذان اللي المستخدم جابه بنفسه */
+    static File importFile(Context c) {
+        File dir = c.getExternalFilesDir(null);
+        if (dir == null) dir = c.getFilesDir();
+        return new File(dir, "adhan_import.mp3");
+    }
+    static SharedPreferences sndPrefs(Context c) {
+        return c.getSharedPreferences(SND_PREF, Context.MODE_PRIVATE);
+    }
+    static String importChannelId(Context c) {
+        File f = importFile(c);
+        String id = sndPrefs(c).getString("adhan_import_channel", "");
+        if (id == null || id.length() == 0) return "";
+        if (!f.exists() || f.length() < 2000) return "";
+        return id;
+    }
+    /* لو المستخدم مسح الملف، نرجّع الأذان المرفق بدل ما يفضل صامت */
+    public static boolean validateImport(Context c) {
+        String id = sndPrefs(c).getString("adhan_import_channel", "");
+        if (id == null || id.length() == 0) return false;
+        File f = importFile(c);
+        if (f.exists() && f.length() > 2000) return true;
+        sndPrefs(c).edit().remove("adhan_import_channel").remove("adhan_import_name").apply();
+        try {
+            NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm != null) nm.deleteNotificationChannel(id);
+        } catch (Exception e) { }
+        return false;
+    }
+
+    /* قناة جديدة لكل ملف يستورده المستخدم — أندرويد بيثبّت الصوت وقت الإنشاء */
+    public static boolean setImportChannel(Context c, File f, String name) {
+        if (f == null || !f.exists() || f.length() < 2000) return false;
+        NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+        String old = sndPrefs(c).getString("adhan_import_channel", "");
+        String id = "adhan_import_" + System.currentTimeMillis() + "_v1";
+        if (Build.VERSION.SDK_INT >= 26 && nm != null) {
+            try {
+                if (old != null && old.length() > 0) nm.deleteNotificationChannel(old);
+                NotificationChannel ch = new NotificationChannel(id, "أذان من ملفك", NotificationManager.IMPORTANCE_HIGH);
+                ch.setDescription("الأذان اللي اخترته من ملفات الموبايل");
+                AudioAttributes a = new AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build();
+                ch.setSound(Uri.fromFile(f), a);
+                ch.enableVibration(true);
+                ch.setBypassDnd(false);
+                nm.createNotificationChannel(ch);
+            } catch (Exception e) { return false; }
+        }
+        sndPrefs(c).edit().putString("adhan_import_channel", id)
+                .putString("adhan_import_name", name == null ? "" : name).apply();
+        return true;
+    }
+
     /* القناة اللي هيتنادى عليها التنبيه، حسب نوعه والصوت المختار */
-    static String channelFor(String kind, String key) {
+    static String channelFor(Context c, String kind, String key) {
         if ("iqama".equals(kind)) return CH_IQAMA_VOICE;
         if ("fasting".equals(kind)) return CH_FAST;
         if ("dhikr".equals(kind)) return isDhikrKey(key) ? ("dhikr_" + key + "_v1") : CH_DHIKR;
         if ("fakhri".equals(key)) return CH_ADHAN_FAKHRI;
         if ("cc0".equals(key)) return CH_ADHAN_CC0;
+        if ("beautiful".equals(key)) return CH_ADHAN_BEAUTIFUL;
+        if ("import".equals(key)) {
+            String id = importChannelId(c);
+            if (id.length() > 0) return id;
+            return CH_ADHAN_VOICE;
+        }
         return CH_ADHAN_VOICE;
     }
 
@@ -96,6 +162,7 @@ public class Notifications {
         makeChannel(nm, CH_ADHAN_CC0, "أذان — عاقب عزيز (CC0)", "صوت الأذان المرفق مع التطبيق", res(c, R.raw.adhan), speech);
         makeChannel(nm, CH_ADHAN_FAKHRI, "أذان — صباح فخري", "أذان صباح فخري، ملكية عامة", res(c, R.raw.adhan_fakhri), speech);
         makeChannel(nm, CH_ADHAN_VOICE, "أذان — صوت واحد مع الإقامة", "أذان وإقامة بصوت واحد", res(c, R.raw.adhan_voice), speech);
+        makeChannel(nm, CH_ADHAN_BEAUTIFUL, "أذان — أذان جميل (CC0)", "تسجيل أذان برخصة CC0 من ويكيميديا كومنز", res(c, R.raw.adhan_beautiful), speech);
         makeChannel(nm, CH_IQAMA_VOICE, "الإقامة", "الإقامة بصيغتها الكاملة", res(c, R.raw.iqama_voice), speech);
         makeChannel(nm, CH_FAST, "تذكير الصيام", "السحور والإمساك والإفطار وأيام الصيام", Settings.System.DEFAULT_NOTIFICATION_URI, sonif);
         makeChannel(nm, CH_DHIKR, "تنبيه الذكر — نغمة", "نغمة قصيرة لأي ذكر مالوش تسجيل", res(c, R.raw.dhikr_chime), sonif);
@@ -130,11 +197,12 @@ public class Notifications {
                         : PendingIntent.FLAG_UPDATE_CURRENT);
         Notification.Builder b;
         if (Build.VERSION.SDK_INT >= 26) {
-            b = new Notification.Builder(c, channelFor(k, key));
+            b = new Notification.Builder(c, channelFor(c, k, key));
         } else {
             b = new Notification.Builder(c);
             int sr = soundRes(k, key);
-            if (sr != 0) b.setSound(res(c, sr));
+            if ("adhan".equals(k) && "import".equals(key) && importFile(c).exists()) b.setSound(Uri.fromFile(importFile(c)));
+            else if (sr != 0) b.setSound(res(c, sr));
             else b.setSound(Settings.System.DEFAULT_NOTIFICATION_URI);
         }
         b.setSmallIcon(R.mipmap.ic_launcher)

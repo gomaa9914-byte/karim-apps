@@ -55,6 +55,7 @@ public class MainActivity extends Activity {
         super.onCreate(b);
         filesDirWeb = new File(getFilesDir(), "web");
         try { Notifications.channels(this); } catch (Exception e) { }
+        try { Notifications.validateImport(this); } catch (Exception e) { }
         root = filesDirWeb;
 
         web = new WebView(this);
@@ -228,6 +229,36 @@ public class MainActivity extends Activity {
         }
 
         /* تجربة فورية: تنبيه دلوقتي عشان يسمع الصوت من غير ما يستنى ميعاد */
+        /* أذان من ملف المستخدم */
+        @JavascriptInterface
+        public void pickAdhan() {
+            runOnUiThread(new Runnable() {
+                public void run() {
+                    try {
+                        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                        i.addCategory(Intent.CATEGORY_OPENABLE);
+                        i.setType("audio/*");
+                        startActivityForResult(i, REQ_ADHAN_FILE);
+                    } catch (Exception e) {
+                        try {
+                            Intent i2 = new Intent(Intent.ACTION_GET_CONTENT);
+                            i2.setType("audio/*");
+                            startActivityForResult(Intent.createChooser(i2, "اختار ملف الأذان"), REQ_ADHAN_FILE);
+                        } catch (Exception e2) { adhanResult(false, "مش لاقي تطبيق يفتح الملفات"); }
+                    }
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public String adhanImportState() {
+            File f = Notifications.importFile(MainActivity.this);
+            boolean has = f.exists() && f.length() > 2000 && Notifications.importChannelId(MainActivity.this).length() > 0;
+            String name = Notifications.sndPrefs(MainActivity.this).getString("adhan_import_name", "");
+            name = name == null ? "" : name.replace("\\", " ").replace("\"", " ").replace("\n", " ");
+            return "{\"has\":" + has + ",\"name\":\"" + name + "\"}";
+        }
+
         @JavascriptInterface
         public void testReminder(final String kind) {
             final String k = kind == null ? "adhan" : kind;
@@ -242,6 +273,53 @@ public class MainActivity extends Activity {
 
     static final int REQ_MIC = 41;
     static final int REQ_NOTIF = 42;
+    static final int REQ_ADHAN_FILE = 51;
+
+    private void adhanResult(final boolean ok, final String msg) {
+        runOnUiThread(new Runnable() {
+            public void run() {
+                try {
+                    String js = "window.NOOR_ADHAN_IMPORTED&&window.NOOR_ADHAN_IMPORTED(" + ok + ",\"" +
+                            (msg == null ? "" : msg.replace("\"", " ").replace("\n", " ")) + "\")";
+                    if (web != null) web.evaluateJavascript(js, null);
+                } catch (Exception e) { }
+            }
+        });
+    }
+
+    @Override
+    protected void onActivityResult(int req, int res, Intent data) {
+        super.onActivityResult(req, res, data);
+        if (req != REQ_ADHAN_FILE) return;
+        if (res != RESULT_OK || data == null || data.getData() == null) { adhanResult(false, "مفيش ملف اتختار"); return; }
+        try {
+            Uri src = data.getData();
+            File out = Notifications.importFile(this);
+            File dir = out.getParentFile();
+            if (dir != null) dir.mkdirs();
+            InputStream in = getContentResolver().openInputStream(src);
+            FileOutputStream fo = new FileOutputStream(out);
+            byte[] b = new byte[16384];
+            int n;
+            while ((n = in.read(b)) > 0) fo.write(b, 0, n);
+            in.close();
+            fo.close();
+            if (out.length() < 2000) { out.delete(); adhanResult(false, "الملف فاضي أو مش صوت"); return; }
+            String name = "";
+            try {
+                android.database.Cursor cur = getContentResolver().query(src, null, null, null, null);
+                if (cur != null) {
+                    int idx = cur.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME);
+                    if (cur.moveToFirst() && idx >= 0) name = cur.getString(idx);
+                    cur.close();
+                }
+            } catch (Exception e) { }
+            if (!Notifications.setImportChannel(this, out, name)) { adhanResult(false, "مش قادر أظبط الصوت"); return; }
+            adhanResult(true, name == null ? "" : name);
+        } catch (Exception e) {
+            adhanResult(false, "مش قادر أقرأ الملف");
+        }
+    }
 
     private boolean micGranted() {
         if (Build.VERSION.SDK_INT < 23) return true;

@@ -975,9 +975,10 @@
   var PRAYER_KEYS = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
   /* أصوات الأذان المرفقة — كل واحد له قناته وصوته في أندرويد */
   var ADHAN_SOUNDS = [
-    { k: 'voice', name: 'أذان وإقامة بصوت واحد', note: 'صوت القناة — الإقامة بصيغتها الكاملة' },
+    { k: 'fakhri', name: 'صباح فخري', note: 'ويكيميديا كومنز — ملكية عامة · 2:38' },
+    { k: 'beautiful', name: 'أذان جميل', note: 'ويكيميديا كومنز — CC0 · 2:34' },
     { k: 'cc0', name: 'عاقب عزيز', note: 'ويكيميديا كومنز — CC0' },
-    { k: 'fakhri', name: 'صباح فخري', note: 'ويكيميديا كومنز — ملكية عامة' }
+    { k: 'voice', name: 'أذان وإقامة بصوت واحد', note: 'صوت القناة — الإقامة بصيغتها الكاملة' }
   ];
   var FAST_DEFAULT = { fajr: 20, dhuhr: 15, asr: 15, maghrib: 5, isha: 15 };
 
@@ -985,7 +986,9 @@
     if (!prefs.rem || typeof prefs.rem !== 'object') prefs.rem = {};
     var r = prefs.rem;
     if (typeof r.on !== 'number') r.on = 1;
-    if (r.sound !== 'cc0' && r.sound !== 'fakhri' && r.sound !== 'voice') r.sound = 'voice';
+    if (r.sound !== 'cc0' && r.sound !== 'fakhri' && r.sound !== 'voice' && r.sound !== 'beautiful' && r.sound !== 'import') r.sound = 'fakhri';
+    /* الافتراضي بقى أذان حقيقي — مرة واحدة، وبعد كده اختياره هو اللي يمشي */
+    if (!r.soundPicked) { r.sound = 'fakhri'; r.soundPicked = 0; }
     if (!r.adhan || typeof r.adhan !== 'object') r.adhan = {};
     PRAYER_KEYS.forEach(function (k) { if (typeof r.adhan[k] !== 'number') r.adhan[k] = 1; });
     if (!r.iqama || typeof r.iqama !== 'object') r.iqama = {};
@@ -1199,6 +1202,16 @@
         '<button class="btn sm ' + (r.sound === sd.k ? 'gold' : 'ghost') + '" data-act="snd-adhan" data-k="' + sd.k + '">' +
         (r.sound === sd.k ? 'مختار' : 'اختار') + '</button></div></div>';
     });
+    /* أذان من ملف المستخدم */
+    var imp = null;
+    try { imp = window.NoorApp && window.NoorApp.adhanImportState ? JSON.parse(window.NoorApp.adhanImportState()) : null; } catch (e) { imp = null; }
+    var impName = imp && imp.has ? (imp.name || 'ملفك') : '';
+    html += '<div class="frow"><div style="min-width:0"><b>أذان من ملفك</b>' +
+      '<div class="mini muted">' + (impName ? ('مختار: ' + esc(impName)) : 'اختار ملف صوت من الموبايل') + '</div></div>' +
+      '<div class="row" style="gap:5px;flex:0 0 auto">' +
+      (impName ? '<button class="btn sm ghost" data-act="rem-test" data-kind="adhan:import" aria-label="جرّب الصوت">&#9654;</button>' : '') +
+      '<button class="btn sm ' + (r.sound === 'import' && impName ? 'gold' : 'ghost') + '" data-act="snd-import">' +
+      (impName ? (r.sound === 'import' ? 'مختار' : 'اختار') : 'اختار ملف') + '</button></div></div>';
     html += '<div class="row" style="gap:6px;margin-top:8px">' +
       '<button class="btn sm ghost grow" data-act="rem-test" data-kind="iqama">&#9654; جرّب الإقامة</button></div>';
 
@@ -2044,7 +2057,17 @@
       savePrefs(); pushReminders(); render(); return;
     }
     if (act === 'rem-test') { if (window.NoorApp && window.NoorApp.testReminder) window.NoorApp.testReminder(el.dataset.kind || 'adhan'); return; }
-    if (act === 'snd-adhan') { var rs3 = remPrefs(); rs3.sound = el.dataset.k; savePrefs(); pushReminders(); render(); return; }
+    if (act === 'snd-adhan') {
+      var rs3 = remPrefs();
+      rs3.sound = el.dataset.k;
+      rs3.soundPicked = 1;
+      savePrefs(); pushReminders(); render(); return;
+    }
+    if (act === 'snd-import') {
+      if (window.NoorApp && window.NoorApp.pickAdhan) window.NoorApp.pickAdhan();
+      else alert('استيراد ملف أذان بيشتغل جوه التطبيق المثبّت على الموبايل.');
+      return;
+    }
     if (act === 'rem-ask-notif') { if (window.NoorApp && window.NoorApp.askNotifications) window.NoorApp.askNotifications(); return; }
     if (act === 'rem-ask-exact') { if (window.NoorApp && window.NoorApp.openExactAlarmSettings) window.NoorApp.openExactAlarmSettings(); return; }
     if (act === 'rem-ask-batt') { if (window.NoorApp && window.NoorApp.openBatterySettings) window.NoorApp.openBatterySettings(); return; }
@@ -2345,6 +2368,22 @@
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState === 'visible') { try { pushReminders(); } catch (e) {} }
   });
+
+  /* نتيجة استيراد ملف الأذان من الموبايل */
+  window.NOOR_ADHAN_IMPORTED = function (ok, name) {
+    try {
+      if (ok) {
+        var r = remPrefs();
+        r.sound = 'import';
+        r.soundPicked = 1;
+        savePrefs();
+        pushReminders();
+        render();
+      } else if (name) {
+        alert(name);
+      }
+    } catch (e) {}
+  };
 
   window.APP_SET_TASMEE_SURAH = function (n) {
     ts.surah = Math.max(1, Math.min(114, Number(n) || 1));

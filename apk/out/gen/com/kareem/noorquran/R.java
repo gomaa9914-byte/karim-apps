@@ -13,15 +13,16 @@ public final class R {
   }
   public static final class raw {
     public static final int adhan=0x7f020000;
-    public static final int adhan_fakhri=0x7f020001;
-    public static final int adhan_voice=0x7f020002;
-    public static final int dhikr_baqiyat=0x7f020003;
-    public static final int dhikr_chime=0x7f020004;
-    public static final int dhikr_istighfar=0x7f020005;
-    public static final int dhikr_salah=0x7f020006;
-    public static final int dhikr_subhan=0x7f020007;
-    public static final int dhikr_tahlil=0x7f020008;
-    public static final int iqama_voice=0x7f020009;
+    public static final int adhan_beautiful=0x7f020001;
+    public static final int adhan_fakhri=0x7f020002;
+    public static final int adhan_voice=0x7f020003;
+    public static final int dhikr_baqiyat=0x7f020004;
+    public static final int dhikr_chime=0x7f020005;
+    public static final int dhikr_istighfar=0x7f020006;
+    public static final int dhikr_salah=0x7f020007;
+    public static final int dhikr_subhan=0x7f020008;
+    public static final int dhikr_tahlil=0x7f020009;
+    public static final int iqama_voice=0x7f02000a;
   }
   public static final class string {
     public static final int app_name=0x7f030000;
