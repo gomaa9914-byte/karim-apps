@@ -6,15 +6,47 @@
 <title>نور القرآن</title>
 <link rel="icon" href="../../assets/icons/icon-192.png">
 <link rel="stylesheet" href="../../assets/css/app.css">
-<link rel="stylesheet" href="mushaf.css">
+<link rel="stylesheet" href="mushaf.css?v=52">
 <style>
   .seg.four{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:10px 12px}
   .seg.four button{padding:11px 3px;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .seg.five{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;padding:9px 10px}
+  .seg.five button{padding:10px 2px;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .wird{border-color:rgba(233,185,73,.35);background:linear-gradient(160deg,rgba(233,185,73,.12),rgba(255,255,255,.03))}
   .wird.done{border-color:rgba(126,217,87,.35);background:linear-gradient(160deg,rgba(126,217,87,.12),rgba(255,255,255,.03))}
   .wird h2, .wird b{display:flex;align-items:center;gap:6px}
   .wird .ico{width:17px;height:17px;color:var(--gold)}
   .wird.done .ico{color:var(--green)}
+  /* الصيام */
+  .fclock{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0 8px}
+  .fbox{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 6px;border-radius:14px;
+    background:rgba(255,255,255,.05);border:1px solid var(--line)}
+  .fbox b{font-size:19px;color:#f3e7c8}
+  .fbox.gold{background:linear-gradient(150deg,rgba(233,185,73,.18),rgba(233,185,73,.04));border-color:rgba(233,185,73,.35)}
+  .fbox.gold b{color:#ffd875}
+  .fstate{margin-top:10px;padding:8px 10px;border-radius:12px;font-size:12.5px;
+    background:rgba(255,255,255,.04);border:1px solid var(--line);color:#cfe3dd}
+  .fstate.on{background:rgba(126,217,87,.10);border-color:rgba(126,217,87,.32);color:#b9f5a5}
+  .fowed{text-align:center;font-size:13px;color:#9fc4bb;margin:2px 0 10px}
+  .fowed b{font-size:20px;color:#ffd875}
+  .frow{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 0;border-top:1px solid var(--line)}
+  .frow:first-of-type{border-top:0}
+  .frow b{font-size:13px}
+  .fplan{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 0;border-top:1px solid var(--line)}
+  .fplan:first-of-type{border-top:0}
+  .fplan b{font-size:13.5px}
+  .fplan-d{flex:0 0 auto;font-size:11.5px;color:#ffd875;background:rgba(233,185,73,.12);
+    border:1px solid rgba(233,185,73,.3);border-radius:999px;padding:3px 9px;white-space:nowrap}
+  .fdua{background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:12px;
+    padding:10px 12px;margin-bottom:8px;font-size:13.5px;line-height:2;font-family:'QHafs','Noto Naskh Arabic',serif}
+  .fdua .mini{margin-top:4px;line-height:1.6;font-family:inherit}
+  .lnk{background:none;border:0;color:#ffd875;font:inherit;padding:0;text-decoration:underline}
+  .ramt{border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-top:6px}
+  .ramh,.ramr{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:4px;padding:7px 8px;font-size:12px;text-align:center}
+  .ramh{background:rgba(233,185,73,.14);color:#ffd875;font-weight:700}
+  .ramr:nth-child(odd){background:rgba(255,255,255,.03)}
+  .ramr span{direction:ltr}
+  .ramr span:first-child{direction:rtl}
   /* مواقيت الصلاة */
   .nextp{background:linear-gradient(150deg,rgba(233,185,73,.18),rgba(233,185,73,.04));border:1px solid rgba(233,185,73,.32);
     border-radius:16px;padding:12px;text-align:center;margin-bottom:12px}
@@ -149,11 +181,12 @@
     <button class="btn sm ghost" id="fontBtn" aria-label="حجم الخط">أ+</button>
   </header>
 
-  <nav class="seg four" id="seg">
+  <nav class="seg five" id="seg">
     <button data-view="read" class="on">قراءة</button>
     <button data-view="listen">استماع</button>
     <button data-view="tasmee">تسميع</button>
     <button data-view="salat">الصلاة</button>
+    <button data-view="fast">صيام</button>
   </nav>
 
   <main class="scroll" id="view"></main>
@@ -181,10 +214,10 @@
 <script src="prayer.js"></script>
 <script src="tafsir.js"></script>
 <script src="mushaf-lines.js"></script>
-<script src="mushaf-page.js"></script>
-<script src="mushaf-ui.js"></script>
-  <script src="listen-follow.js"></script>
-  <script src="extras.js"></script>
-<script src="app.js"></script>
+<script src="mushaf-page.js?v=52"></script>
+<script src="mushaf-ui.js?v=52"></script>
+  <script src="listen-follow.js?v=48"></script>
+  <script src="extras.js?v=52"></script>
+<script src="app.js?v=51"></script>
 </body>
 </html>

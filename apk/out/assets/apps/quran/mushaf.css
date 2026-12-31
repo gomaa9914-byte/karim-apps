@@ -142,7 +142,36 @@
   text-underline-offset: 3px;
 }
 
-/* شريط الأدوات */
+/* شريط الأدوات فوق: طبقة فوق الصفحة، بتظهر وتختفي من غير ما تحرك النص */
+.mtopbar {
+  position: fixed; left: 0; right: 0; top: 0; z-index: 45;
+  display: flex; align-items: stretch; gap: 4px;
+  padding: 6px 6px;
+  background: rgba(6, 28, 25, .97);
+  border-bottom: 1px solid rgba(233, 185, 73, .38);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, .45);
+  transform: translateY(-8px); opacity: 0; visibility: hidden;
+  transition: opacity .16s ease, transform .16s ease;
+}
+.mtopbar.on { transform: translateY(0); opacity: 1; visibility: visible; }
+.mtool-strip { display: flex; flex: 1 1 auto; min-width: 0; gap: 2px; }
+.mtool-strip .mtool { flex: 1 1 0; }
+.mtopbar .mtool {
+  padding: 6px 2px; gap: 3px; font-size: 9.5px; border-radius: 9px;
+  background: rgba(255, 255, 255, .05); border-color: rgba(255, 255, 255, .08);
+}
+.mtopbar .mtool-ic .ico { width: 16px; height: 16px; }
+.mtopbar .mtool-more {
+  flex: 0 0 46px; color: #ffd875;
+  border-color: rgba(233, 185, 73, .45); background: rgba(233, 185, 73, .14);
+}
+.mtopbar .mtool-pin { flex: 0 0 32px; }
+.mtopbar .mtool-pin .mtool-ic .ico { color: #7f9a94; }
+.mtopbar.pinned .mtool-pin { border-color: rgba(233, 185, 73, .6); background: rgba(233, 185, 73, .18); }
+.mtopbar.pinned .mtool-pin .mtool-ic .ico { color: #ffd875; }
+.mtopbar .mtool:active { background: rgba(233, 185, 73, .22); }
+
+/* شريط الأدوات القديم (تحت) — فضل للاستخدام جوه الأقسام التانية */
 .mtools {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -234,7 +263,7 @@
 
 /* ملء الشاشة: كل الشريط يختفي والصفحة تاخد الشاشة كلها */
 body.focus .hdr, body.focus .seg, body.focus .rchrome,
-body.focus .pbar, body.focus #rmore { display: none !important; }
+body.focus .pbar, body.focus #rmore, body.focus .mtopbar { display: none !important; }
 body.focus #view.readmode { padding: 0; }
 body.focus .rstage { overflow: hidden; background: #fdf8ec; }
 body.focus .mpage {

@@ -142,12 +142,13 @@
     var st = (window.MUSHAF_PAGE || {}).state || {};
     return {
       app: 'noor-quran',
-      v: 1,
+      v: 2,
       at: new Date().toISOString(),
       bookmarks: (st.bookmarks || []).slice(),
       page: st.page || 1,
       size: typeof st.size === 'number' ? st.size : 2,
-      tasbih: { count: ts.count, total: ts.total, target: ts.target, dhikr: ts.dhikr }
+      tasbih: { count: ts.count, total: ts.total, target: ts.target, dhikr: ts.dhikr },
+      fasting: window.QURAN_FAST ? window.QURAN_FAST.exportData() : null
     };
   }
 
@@ -174,17 +175,19 @@
       });
       tsSave();
     }
+    var fastN = 0;
+    if (o.fasting && window.QURAN_FAST) fastN = window.QURAN_FAST.importData(o.fasting) || 0;
     try {
       localStorage.setItem('quran.page.v1', JSON.stringify({ page: st.page, size: st.size, bookmarks: st.bookmarks }));
     } catch (e) {}
-    return { ok: true, msg: added ? ('اتضافت ' + added + ' علامة') : 'مفيش علامات جديدة — كلها موجودة' };
+    return { ok: true, msg: (added ? ('اتضافت ' + added + ' علامة') : 'مفيش علامات جديدة — كلها موجودة') + (fastN ? ' · رجعت أرقام الصيام' : '') };
   }
 
   function backupSheet() {
     var txt = backupText();
     var n = ((window.MUSHAF_PAGE || {}).state || {}).bookmarks || [];
     return '<h3>نسخة احتياطية للعلامات</h3>' +
-      '<div class="mini muted" style="margin-bottom:8px">علاماتك: ' + n.length + ' — انسخ النص ده واحفظه، وبعد ما تعيد تثبيت التطبيق الصقه تحت واستورد.</div>' +
+      '<div class="mini muted" style="margin-bottom:8px">علاماتك: ' + n.length + ' — انسخ النص ده واحفظه، وبعد ما تعيد تثبيت التطبيق الصقه تحت واستورد. النسخة فيها كمان أرقام الصيام اللي عليك.</div>' +
       '<textarea id="bmOut" class="bm-ta" readonly>' + txt.replace(/</g, '&lt;') + '</textarea>' +
       '<div class="tsb-row" style="margin:8px 0 14px">' +
         '<button class="btn sm gold" data-act="bm-copy">نسخ</button>' +

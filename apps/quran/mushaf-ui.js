@@ -8,7 +8,11 @@
   var sheetBack = document.getElementById('sheetBack');
   var sheet = document.getElementById('sheet');
 
-  function open(html) { sheet.innerHTML = html; sheetBack.classList.add('open'); }
+  function open(html) {
+    sheet.innerHTML = html;
+    sheetBack.classList.add('open');
+    if (window.NOOR_SHEET) window.NOOR_SHEET.note();
+  }
   function close() { sheetBack.classList.remove('open'); }
   window.MU_UI_CLOSE = close;
 
@@ -308,6 +312,8 @@
     if (act === 'page-index') { open(pageSheet()); return true; }
     if (act === 'surah-index') { open(surahSheet()); return true; }
     if (act === 'tafsir') { open(tafsirSheet()); return true; }
+    if (act === 'tools-open') { MP.setTools(true); return true; }
+    if (act === 'tools-pin') { MP.togglePin(); return true; }
     if (act === 'adhkar') { open(adhkarSheet(null)); return true; }
     if (act === 'adhkar-cat') { open(adhkarSheet(el.dataset.id)); return true; }
     if (act === 'adhkar-list') { open(adhkarSheet(null)); return true; }
@@ -332,6 +338,10 @@
   document.addEventListener('click', function (e) {
     if (!(e.target && e.target.closest && e.target.closest('.msearch'))) hideMsqList();
     var el = e.target.closest('[data-act]');
+    /* أي زرار في شريط الأدوات بينفّذ ويقفل الشريط، ما عدا التثبيت */
+    if (el && el.closest && el.closest('#mtopbar') && el.dataset.act !== 'tools-pin' && !el.dataset.act.indexOf('tools-')) {
+      setTimeout(function () { if (window.MUSHAF_PAGE && window.MUSHAF_PAGE.closeTools) window.MUSHAF_PAGE.closeTools(); }, 0);
+    }
     if (!el) return;
     var act = el.dataset.act;
     if (handle(act, el)) { e.preventDefault(); e.stopPropagation(); }

@@ -47,7 +47,9 @@
     tafsirAyah: null, // [s,a]
     adhkarCat: null,
     search: '',
-    lastLine: null
+    lastLine: null,
+    toolsOpen: false,   // شريط الأدوات فوق مفتوح
+    toolsPinned: false  // مثبّت — ما يتقفلش لوحده
   };
   var SIZES = [21, 23, 25, 27, 30];
 
@@ -58,11 +60,12 @@
         if (p.page) st.page = Math.min(604, Math.max(1, p.page));
         if (typeof p.size === 'number') st.size = Math.min(SIZES.length - 1, Math.max(0, p.size));
         if (Array.isArray(p.bookmarks)) st.bookmarks = p.bookmarks;
+        if (p.toolsPinned) st.toolsPinned = true;
       }
     } catch (e) {}
   }
   function savePrefs() {
-    try { localStorage.setItem(PREFS_KEY, JSON.stringify({ page: st.page, size: st.size, bookmarks: st.bookmarks, zoom: st.zoom || 1 })); } catch (e) {}
+    try { localStorage.setItem(PREFS_KEY, JSON.stringify({ page: st.page, size: st.size, bookmarks: st.bookmarks, zoom: st.zoom || 1, toolsPinned: !!st.toolsPinned })); } catch (e) {}
   }
   loadPrefs();
   try {
@@ -551,20 +554,47 @@
     return '<div class="mhizb">' + arNum(quarterOfPage(page)) + '/' + arNum(4) + ' · الحزب ' + arNum(hizbOfPage(page)) + '</div>';
   }
 
+  /* شريط الأدوات فوق المصحف: المزيد في الطرف، والتثبيت في الطرف التاني */
   function toolbarHTML() {
-    return '<div class="mtools">' +
-      btn('search', 'بحث', 'search') +
-      btn('bookmark', 'حفظ علامة', 'book') +
-      btn('goto-mark', 'انتقال للعلامة', 'target') +
-      btn('juz-index', 'الفهرس بالأجزاء', 'list') +
-      btn('page-index', 'الصفحات', 'book') +
-      btn('share', 'مشاركة', 'share') +
-      btn('adhkar', 'الأذكار', 'star') +
-      btn('more', 'المزيد', 'more') +
-      '</div>';
+    return '<div class="mtool-strip">' +
+      btn('search', 'بحث', 'search', 'بحث عن سورة') +
+      btn('bookmark', 'علامة', 'book', 'حفظ علامة على الصفحة') +
+      btn('goto-mark', 'للعلامة', 'target', 'انتقال للعلامة') +
+      btn('page-index', 'الصفحات', 'book', 'فهرس الصفحات') +
+      btn('juz-index', 'الأجزاء', 'list', 'الفهرس بالأجزاء') +
+      btn('share', 'مشاركة', 'share', 'مشاركة الصفحة') +
+      btn('adhkar', 'الأذكار', 'star', 'الأذكار') +
+      '</div>' +
+      btn('tools-pin', '', 'lock', 'ثبّت الشريط مفتوح', 'mtool-pin') +
+      btn('more', 'المزيد', 'more', 'المزيد', 'mtool-more');
   }
-  function btn(act, label, icon) {
-    return '<button class="mtool" data-act="' + act + '"><span class="mtool-ic">' + (window.I ? window.I(icon) : '') + '</span><span>' + label + '</span></button>';
+  function btn(act, label, icon, title, cls) {
+    return '<button class="mtool' + (cls ? ' ' + cls : '') + '" data-act="' + act + '"' +
+      (title ? ' title="' + title + '" aria-label="' + title + '"' : '') + '>' +
+      '<span class="mtool-ic">' + (window.I ? window.I(icon) : '') + '</span>' +
+      (label ? '<span>' + label + '</span>' : '') + '</button>';
+  }
+
+  /* فتح/قفل شريط الأدوات. الشريط طبقة فوق الصفحة، فإظهاره واخفاؤه ما بيحركش النص. */
+  function placeTopbar() {
+    var bar = document.getElementById('mtopbar');
+    var v = document.getElementById('view');
+    if (!bar || !v) return;
+    var r = v.getBoundingClientRect();
+    bar.style.top = Math.max(0, Math.round(r.top)) + 'px';
+  }
+  function setTools(open) {
+    st.toolsOpen = !!open;
+    var bar = document.getElementById('mtopbar');
+    if (!bar) return;
+    placeTopbar();
+    bar.classList.toggle('on', st.toolsOpen);
+    bar.classList.toggle('pinned', !!st.toolsPinned);
+  }
+  function togglePin() {
+    st.toolsPinned = !st.toolsPinned;
+    savePrefs();
+    setTools(st.toolsPinned ? true : st.toolsOpen);
   }
 
   /* خانة البحث عن سورة — تُستخدم في القراءة والاستماع والتسميع */
@@ -580,7 +610,9 @@
 
   function view() {
     var page = st.page;
-    return '<div class="rchrome" id="rchrome">' +
+    return '<div class="mtopbar' + (st.toolsOpen ? ' on' : '') + (st.toolsPinned ? ' pinned' : '') + '" id="mtopbar">' +
+        toolbarHTML() + '</div>' +
+      '<div class="rchrome" id="rchrome">' +
         searchHTML() + headerHTML(page) +
       '</div>' +
       '<div class="rstage" id="rstage">' +
@@ -595,7 +627,6 @@
       '<div id="rmore">' +
         hizbHTML(page) +
         '<div class="mlegend-mini" data-act="legend">مفتاح ألوان التجويد</div>' +
-        toolbarHTML() +
         '<div class="credit"><button class="credit-btn" data-act="about"><span>Developed by Kareem Gomaa</span></button></div>' +
       '</div>';
   }
@@ -611,7 +642,7 @@
     var used = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
     for (var i = 0; i < view.children.length; i++) {
       var el = view.children[i];
-      if (el.id === 'rstage' || el.id === 'rmore' || el.offsetParent === null) continue;
+      if (el.id === 'rstage' || el.id === 'rmore' || el.id === 'mtopbar' || el.offsetParent === null) continue;
       var s = getComputedStyle(el);
       used += el.offsetHeight + (parseFloat(s.marginTop) || 0) + (parseFloat(s.marginBottom) || 0);
     }
@@ -623,7 +654,7 @@
   }
 
   function afterRender() {
-    sizePage(); paintPage(st.page); applyZoom(); bindStage();
+    sizePage(); paintPage(st.page); applyZoom(); bindStage(); setTools(st.toolsOpen);
     // الخط لازم يكون محمّل قبل قياس الكلمات، وإلا القياس يطلع بالخط البديل والصفحة تفيض
     if (document.fonts && document.fonts.load) {
       try {
@@ -699,16 +730,45 @@
     var p = st.page + d;
     if (p < 1 || p > 604) return;
     go(p);
+    if (!st.toolsPinned && st.toolsOpen) setTools(false);
     if (window.MU_REFRESH) window.MU_REFRESH();
   }
+
+  /* دوسة واحدة = قلب صفحة، دوسة مزدوجة = شريط الأدوات.
+     الدوسة المزدوجة بترجّع القلب اللي حصل في الدوسة الأولى، فالوضع ما بيتغيّرش. */
+  var tapMem = { at: 0, dir: 0, from: 0, to: 0 };
+  function tapTurn(dir) {
+    var now = Date.now();
+    if (now - tapMem.at < 320 && tapMem.dir === dir) {
+      tapMem.at = 0;
+      if (st.page === tapMem.to && tapMem.from !== tapMem.to) {
+        go(tapMem.from);
+        if (window.MU_REFRESH) window.MU_REFRESH();
+      }
+      setTools(true);
+      return;
+    }
+    if (st.toolsOpen && !st.toolsPinned) { setTools(false); return; }
+    tapMem = { at: now, dir: dir, from: st.page, to: 0 };
+    turn(dir);
+    tapMem.to = st.page;
+  }
+
+  var lpTimer = null;
+  function clearLong() { if (lpTimer) { clearTimeout(lpTimer); lpTimer = null; } }
   function onTS(e) {
     if (e.touches.length >= 2) {
       tt.pinch = true; tt.d0 = dist(e.touches); tt.s0 = zs.s;
       return;
     }
-    tt.on = true; tt.pinch = false; tt.moved = 0;
+    tt.on = true; tt.pinch = false; tt.moved = 0; tt.longFired = false;
     tt.x = tt.lx = e.touches[0].clientX;
     tt.y = tt.ly = e.touches[0].clientY;
+    clearLong();
+    lpTimer = setTimeout(function () {
+      lpTimer = null;
+      if (tt.on && tt.moved < 14 && !isFocus() && !st.toolsOpen) { tt.longFired = true; setTools(true); }
+    }, 550);
   }
   function onTM(e) {
     if (tt.pinch && e.touches.length >= 2) {
@@ -727,9 +787,11 @@
       return;
     }
     tt.moved = Math.max(tt.moved, Math.abs(x - tt.x) + Math.abs(y - tt.y));
+    if (tt.moved >= 14) clearLong();
   }
   function onTE(e) {
     tt.last = Date.now();
+    clearLong();
     if (tt.pinch) {
       tt.pinch = false; tt.on = false;
       savePrefs();
@@ -737,10 +799,12 @@
     }
     if (!tt.on) return;
     tt.on = false;
+    if (tt.longFired) { tt.longFired = false; return; }
     if (zs.s > 1.001) { savePrefs(); return; }
     var t = (e.changedTouches && e.changedTouches[0]) || null;
     if (!t) return;
     var dx = t.clientX - tt.x, dy = t.clientY - tt.y;
+    if (dy > 45 && Math.abs(dy) > Math.abs(dx) * 1.4) { setTools(true); return; }
     if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.4) {
       turn(dx < 0 ? 1 : -1);
       return;
@@ -750,7 +814,7 @@
       var stage = document.getElementById('rstage');
       var mid = stage ? stage.getBoundingClientRect().width / 2 : 0;
       // صفحة المصحف بتتقلب من الشمال لليمين: شمال = اللي بعدها، يمين = اللي قبلها
-      turn(t.clientX < (stage ? stage.getBoundingClientRect().left + mid : mid) ? 1 : -1);
+      tapTurn(t.clientX < (stage ? stage.getBoundingClientRect().left + mid : mid) ? 1 : -1);
     }
   }
   /* لو الجهاز ما بعتش لمس (ماوس/قلم) الدوسة بتتحسب من الكليك */
@@ -760,7 +824,7 @@
     var stage = document.getElementById('rstage');
     if (!stage) return;
     var rc = stage.getBoundingClientRect();
-    turn(e.clientX < rc.left + rc.width / 2 ? 1 : -1);
+    tapTurn(e.clientX < rc.left + rc.width / 2 ? 1 : -1);
   }
   function bindStage() {
     var stage = document.getElementById('rstage');
@@ -787,6 +851,11 @@
     isFocus: isFocus,
     setZoom: setZoom,
     go: go,
+    setTools: setTools,
+    openTools: function () { setTools(true); },
+    closeTools: function () { if (!st.toolsPinned) setTools(false); },
+    togglePin: togglePin,
+    toolsPinned: function () { return !!st.toolsPinned; },
     state: st,
     page: function () { return st.page; },
     paint: paintPage,

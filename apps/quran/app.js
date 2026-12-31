@@ -990,13 +990,60 @@
     if (typeof r.fast.monThu !== 'number') r.fast.monThu = 0;
     if (typeof r.fast.white !== 'number') r.fast.white = 0;
     if (!r.fast.when) r.fast.when = 'fajr';
+    if (typeof r.fast.ashura !== 'number') r.fast.ashura = 0;
+    if (typeof r.fast.arafah !== 'number') r.fast.arafah = 0;
+    if (typeof r.fast.shawwal !== 'number') r.fast.shawwal = 0;
+    if (typeof r.fast.suhoor !== 'number') r.fast.suhoor = 1;
+    if (typeof r.fast.imsak !== 'number') r.fast.imsak = 1;
+    if (typeof r.fast.iftar !== 'number') r.fast.iftar = 1;
+    if (typeof r.fast.lead !== 'number' || r.fast.lead <= 0) r.fast.lead = 45;
     return r;
   }
 
   function hasRemBridge() { return !!(window.NoorApp && window.NoorApp.setReminders); }
 
-  /* تقويم هجري تقريبي (الخوارزمية الجدولية) — ممكن يفرق يوم عن الرؤية */
+  /* التقويم الهجري: أم القرى من المتصفح نفسه، ولو مش متاح نستخدم الخوارزمية الجدولية.
+     الحساب تقريبي — ممكن يفرق يوم عن الرؤية، وعشان كده فيه تصحيح ±يوم للمستخدم. */
+  var HIJRI_MONTHS_AR = ['محرم', 'صفر', 'ربيع الأول', 'ربيع الآخر', 'جمادى الأولى', 'جمادى الآخرة',
+    'رجب', 'شعبان', 'رمضان', 'شوال', 'ذو القعدة', 'ذو الحجة'];
+  var _hijriFmt = null;
+
+  function hijriFmt() {
+    if (_hijriFmt === null) {
+      try {
+        _hijriFmt = new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura-nu-latn', {
+          day: 'numeric', month: 'numeric', year: 'numeric'
+        });
+      } catch (e) { _hijriFmt = false; }
+    }
+    return _hijriFmt || null;
+  }
+
+  /* تصحيح المستخدم لبداية الشهر: -٢ لـ +٢ يوم */
+  function hijriAdjDays() {
+    var a = Number(prefs.hijriAdj);
+    if (!a) return 0;
+    a = Math.round(a);
+    return a < -2 ? -2 : (a > 2 ? 2 : a);
+  }
+
   function hijriOf(dt) {
+    var adj = hijriAdjDays();
+    var d0 = adj ? new Date(dt.getTime() + adj * 86400000) : dt;
+    var f = hijriFmt();
+    if (f) {
+      try {
+        var parts = f.formatToParts(d0), o = {};
+        parts.forEach(function (p) { if (p.type !== 'literal') o[p.type] = p.value; });
+        var hm = parseInt(o.month, 10), hd = parseInt(o.day, 10), hy = parseInt(o.year, 10);
+        if (hm >= 1 && hm <= 12 && hd >= 1 && hd <= 30 && hy > 1300) return { y: hy, m: hm, d: hd };
+      } catch (e) {}
+    }
+    return hijriTabular(d0);
+  }
+
+  /* الخوارزمية الجدولية — احتياطي لو المتصفح مش فيه تقويم أم القرى */
+  function hijriTabular(dt) {
     var d = dt.getDate(), m = dt.getMonth() + 1, y = dt.getFullYear();
     var jd = Math.floor((1461 * (y + 4800 + Math.floor((m - 14) / 12))) / 4)
       + Math.floor((367 * (m - 2 - 12 * Math.floor((m - 14) / 12))) / 12)
@@ -1007,9 +1054,14 @@
     l = l - 10631 * n + 354;
     var j = Math.floor((10985 - l) / 5316) * Math.floor((50 * l) / 17719) + Math.floor(l / 5670) * Math.floor((43 * l) / 15238);
     l = l - Math.floor((30 - j) / 15) * Math.floor((17719 * j) / 50) - Math.floor(j / 16) * Math.floor((15238 * j) / 43) + 29;
-    var hm = Math.floor((24 * l) / 709);
-    var hd = l - Math.floor((709 * hm) / 24);
-    return { y: 30 * n + j - 30, m: hm, d: hd };
+    var hm2 = Math.floor((24 * l) / 709);
+    var hd2 = l - Math.floor((709 * hm2) / 24);
+    return { y: 30 * n + j - 30, m: hm2, d: hd2 };
+  }
+
+  function hijriText(h) {
+    if (!h) return '';
+    return arNum(h.d) + ' ' + (HIJRI_MONTHS_AR[h.m - 1] || '') + ' ' + arNum(h.y) + ' هـ';
   }
 
   function timesOn(dt) {
@@ -1048,23 +1100,27 @@
           out.push({ id: 'i-' + stamp + '-' + k, kind: 'iqama', label: NAMES[k], at: at + off * 60000 });
         }
       });
-      /* الصيام */
-      var hj = hijriOf(dt);
-      var dow = dt.getDay();               /* 1 = الاثنين، 4 = الخميس */
-      var isRamadan = hj.m === 9;
-      var isMonThu = (dow === 1 || dow === 4);
-      var isWhite = (hj.d >= 13 && hj.d <= 15);
+      /* الصيام: رمضان له سحور وإمساك وإفطار، والمستحب له تنبيه بالليل أو مع الفجر */
       var fajrAt = atHour(dt, t.fajr);
       var maghribAt = atHour(dt, t.maghrib);
-      if (r.fast.ramadan && isRamadan && fajrAt && maghribAt) {
-        var suhoorAt = r.fast.when === 'evening' ? fajrAt - 9 * 3600000 : fajrAt - 20 * 60000;
-        out.push({ id: 'fs-' + stamp, kind: 'fasting', label: 'السحور — آخر وقت قبل الفجر', at: suhoorAt });
-        out.push({ id: 'fi-' + stamp, kind: 'fasting', label: 'الإفطار — المغرب', at: maghribAt });
-      } else if ((r.fast.monThu && isMonThu) || (r.fast.white && isWhite)) {
-        var why = (r.fast.white && isWhite) ? 'صيام الأيام البيض' : 'صيام الاثنين والخميس';
-        /* مع الفجر بنأخر التذكير ٣ دقايق عشان ما يتلخبطش مع صوت الأذان */
-        var at2 = r.fast.when === 'evening' ? atHour(dt, 21) : (fajrAt ? fajrAt + 3 * 60000 : null);
-        if (at2) out.push({ id: 'fn-' + stamp, kind: 'fasting', label: why + ' — تذكير', at: at2 });
+      if (r.fast.ramadan && hijriOf(dt).m === 9) {
+        var lead = Number(r.fast.lead) || 45;
+        if (r.fast.suhoor && fajrAt) out.push({ id: 'fs-' + stamp, kind: 'fasting', label: 'السحور — فاضل ' + minsWord(lead), at: fajrAt - lead * 60000 });
+        if (r.fast.imsak && fajrAt) out.push({ id: 'fm-' + stamp, kind: 'fasting', label: 'الإمساك — فاضل 10 دقايق', at: fajrAt - 10 * 60000 });
+        if (r.fast.iftar && maghribAt) out.push({ id: 'fi-' + stamp, kind: 'fasting', label: 'الإفطار — المغرب', at: maghribAt });
+      } else {
+        var sn = fastDayInfo(dt);
+        if (sn.length && fajrAt && r.fast.when === 'fajr') {
+          out.push({ id: 'fn-' + stamp, kind: 'fasting', label: sn[0].label + ' — النهاردة', at: fajrAt + 3 * 60000 });
+        }
+      }
+      /* تنبيه بالليل قبل يوم صيام مستحب (مش قبل رمضان — السحور بيغطيه) */
+      if (r.fast.when !== 'fajr') {
+        var tmw = addDays(dt, 1);
+        var snT = fastDayInfo(tmw);
+        if (snT.length && !(r.fast.ramadan && hijriOf(tmw).m === 9)) {
+          out.push({ id: 'fe-' + stamp, kind: 'fasting', label: 'بكرة ' + snT[0].label, at: atHour(dt, 21) });
+        }
       }
     }
     return out.filter(function (e) { return e.at > now + 60000; })
@@ -1127,17 +1183,10 @@
     });
     html += '</div>';
 
-    html += '<div class="divider"></div><b style="font-size:13px">تذكير الصيام</b>' +
-      '<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px">' +
-      '<button class="btn sm ' + (r.fast.ramadan ? 'gold' : 'ghost') + ' grow" data-act="rem-fast" data-k="ramadan">رمضان (سحور وإفطار)</button>' +
-      '<button class="btn sm ' + (r.fast.monThu ? 'gold' : 'ghost') + ' grow" data-act="rem-fast" data-k="monThu">الاثنين والخميس</button>' +
-      '<button class="btn sm ' + (r.fast.white ? 'gold' : 'ghost') + ' grow" data-act="rem-fast" data-k="white">الأيام البيض ١٣-١٥</button>' +
-      '</div>' +
-      '<label class="mini" style="display:block;margin-top:8px">وقت التذكير' +
-      '<select id="remWhen" style="width:100%;margin-top:4px">' +
-      '<option value="fajr"' + (r.fast.when === 'fajr' ? ' selected' : '') + '>مع الفجر</option>' +
-      '<option value="evening"' + (r.fast.when === 'evening' ? ' selected' : '') + '>بالليل قبله</option>' +
-      '</select></label>';
+    html += '<div class="divider"></div>' +
+      '<div class="row between" style="gap:8px"><div style="min-width:0"><b style="font-size:13px">الصيام</b>' +
+      '<div class="mini muted">تذكير السحور والإفطار وقضاء الأيام</div></div>' +
+      '<button class="btn sm gold" data-act="fast-go">قسم الصيام</button></div>';
 
     html += '<div class="mini muted" style="margin-top:10px;line-height:1.9">' +
       'التنبيه بيشتغل والتطبيق مقفول، لكن أندرويد بيمنع الصوت لو الموبايل على صامت أو في وضع عدم الإزعاج. ' +
@@ -1145,6 +1194,319 @@
     html += '</div>';
     return html;
   }
+
+  /* ================= الصيام ================= */
+  function addDays(dt, n) { return new Date(dt.getTime() + n * 86400000); }
+  function startOfDay(dt) { var d = new Date(dt.getTime()); d.setHours(0, 0, 0, 0); return d; }
+  function daysUntil(dt) { return Math.round((startOfDay(dt) - startOfDay(new Date())) / 86400000); }
+  function daysWord(n) { return n <= 0 ? 'النهاردة' : (n === 1 ? 'بكرة' : 'بعد ' + arNum(n) + ' يوم'); }
+  function gregLabel(dt) {
+    try { return new Intl.DateTimeFormat('ar-EG', { weekday: 'long', day: 'numeric', month: 'long' }).format(dt); }
+    catch (e) { return dt.getDate() + '/' + (dt.getMonth() + 1); }
+  }
+  function gregShort(dt) { return arNum(dt.getDate()) + '/' + arNum(dt.getMonth() + 1); }
+  function hmStr(h) {
+    if (h === null || h === undefined) return '--:--';
+    var m = Math.round(h * 60);
+    return two(Math.floor(m / 60) % 24) + ':' + two(m % 60);
+  }
+  function minsWord(n) { return arNum(n) + ' دقيقة'; }
+
+  function isRamadanDay(dt) { return hijriOf(dt).m === 9; }
+
+  /* الصيامات المستحبة في اليوم ده، حسب اللي مفعّل في الإعدادات */
+  function fastDayInfo(dt) {
+    var r = remPrefs(), h = hijriOf(dt), dow = dt.getDay(), out = [];
+    if (r.fast.monThu && (dow === 1 || dow === 4)) out.push({ k: 'monThu', label: 'صيام الاثنين والخميس', short: 'الاثنين والخميس' });
+    if (r.fast.white && h.d >= 13 && h.d <= 15) out.push({ k: 'white', label: 'صيام الأيام البيض', short: 'الأيام البيض' });
+    if (r.fast.ashura && h.m === 1 && h.d === 10) out.push({ k: 'ashura', label: 'صيام عاشوراء', short: 'عاشوراء' });
+    if (r.fast.arafah && h.m === 12 && h.d === 9) out.push({ k: 'arafah', label: 'صيام يوم عرفة', short: 'عرفة' });
+    if (r.fast.shawwal && h.m === 10 && h.d >= 2 && h.d <= 8) out.push({ k: 'shawwal', label: 'الستة من شوال', short: 'ستة شوال' });
+    return out;
+  }
+
+  /* أول يوم جاي فيه صيام (رمضان أو مستحب) */
+  function nextFastDay() {
+    var r = remPrefs();
+    for (var i = 1; i < 400; i++) {
+      var dt = addDays(startOfDay(new Date()), i);
+      if (r.fast.ramadan && isRamadanDay(dt)) return { days: i, label: 'رمضان' };
+      var sn = fastDayInfo(dt);
+      if (sn.length) return { days: i, label: sn[0].short };
+    }
+    return null;
+  }
+
+  function nextHijriDay(m, d) {
+    var base = startOfDay(new Date());
+    for (var i = 0; i < 800; i++) {
+      var dt = addDays(base, i), h = hijriOf(dt);
+      if (h.m === m && h.d === d) return dt;
+    }
+    return null;
+  }
+  function nextHijriDom(dom) {
+    var base = startOfDay(new Date());
+    for (var i = 0; i < 400; i++) {
+      var dt = addDays(base, i);
+      if (hijriOf(dt).d === dom) return dt;
+    }
+    return null;
+  }
+  function nextWeekday(dow) {
+    var base = startOfDay(new Date());
+    for (var i = 0; i < 8; i++) { var dt = addDays(base, i); if (dt.getDay() === dow) return dt; }
+    return null;
+  }
+
+  /* الصيام المستحب القادم بالتواريخ الميلادية */
+  function sunnahPlan() {
+    var out = [];
+    var sh = nextHijriDay(10, 2);
+    if (sh) out.push({ name: 'الستة من شوال', when: 'من ' + gregLabel(sh) + ' · ٦ أيام', dt: sh, note: 'بعد العيد، متتالية أو متفرقة' });
+    var ar = nextHijriDay(12, 9);
+    if (ar) out.push({ name: 'يوم عرفة', when: gregLabel(ar), dt: ar, note: 'يكفّر سنة قبله وسنة بعده — لغير الحاج' });
+    var as = nextHijriDay(1, 10);
+    if (as) out.push({ name: 'عاشوراء', when: gregLabel(as) + ' · ويستحب التاسع معه', dt: as, note: 'يكفّر السنة اللي قبله' });
+    var wh = nextHijriDom(13);
+    if (wh) out.push({ name: 'الأيام البيض', when: gregLabel(wh) + ' · ' + gregShort(addDays(wh, 1)) + ' · ' + gregShort(addDays(wh, 2)), dt: wh, note: '١٣ و١٤ و١٥ من الشهر الهجري' });
+    var mon = nextWeekday(1);
+    if (mon) out.push({ name: 'الاثنين', when: gregLabel(mon), dt: mon, note: 'كان النبي ﷺ يصومه' });
+    var thu = nextWeekday(4);
+    if (thu) out.push({ name: 'الخميس', when: gregLabel(thu), dt: thu, note: '' });
+    var ram = nextHijriDay(9, 1);
+    if (ram) out.push({ name: 'أول رمضان', when: gregLabel(ram), dt: ram, note: 'حسب الحساب — الرؤية هي اللي تحدد' });
+    return out.filter(function (x) { return !!x.dt; }).sort(function (a, b) { return a.dt - b.dt; });
+  }
+
+  /* الديون: أيام فايتة + اللي اتقضى منها */
+  function owedState() {
+    if (!prefs.owed || typeof prefs.owed !== 'object') prefs.owed = {};
+    var o = prefs.owed;
+    ['ramadan', 'other'].forEach(function (k) {
+      if (!o[k] || typeof o[k] !== 'object') o[k] = {};
+      if (typeof o[k].owed !== 'number' || o[k].owed < 0) o[k].owed = 0;
+      if (typeof o[k].done !== 'number' || o[k].done < 0) o[k].done = 0;
+      if (o[k].done > o[k].owed) o[k].done = o[k].owed;
+    });
+    return o;
+  }
+  function owedLeft(o) { return Math.max(0, (o.owed || 0) - (o.done || 0)); }
+
+  /* تقويم رمضان كامل */
+  function ramadanSheet() {
+    var start = nextHijriDay(9, 1);
+    var html = '<h3>تقويم رمضان</h3>';
+    if (!start) return html + '<div class="mini muted">مش قادر أحسب التقويم على الجهاز ده.</div>';
+    var loc = prefs.loc || CITIES[0];
+    html += '<div class="mini muted" style="margin-bottom:8px">محسوب على ' + esc(loc.n) + ' — أول رمضان ' + esc(gregShort(start)) +
+      '. الحساب تقريبي وممكن يفرق يوم، فالتأكيد من الرؤية.</div>';
+    html += '<div class="ramt"><div class="ramh"><span>رمضان</span><span>الميلادي</span><span>الإمساك</span><span>الإفطار</span></div>';
+    for (var i = 0; i < 31; i++) {
+      var d = addDays(start, i);
+      var h = hijriOf(d);
+      if (h.m !== 9) break;
+      var t = timesOn(d);
+      var imsak = t.fajr === null ? null : t.fajr - 10 / 60;
+      html += '<div class="ramr"><span>' + arNum(h.d) + '</span><span>' + gregShort(d) + '</span>' +
+        '<span dir="ltr">' + hmStr(imsak) + '</span><span dir="ltr">' + hmStr(t.maghrib) + '</span></div>';
+    }
+    html += '</div>';
+    html += '<div class="mini muted" style="margin-top:10px;line-height:1.8">الإمساك قبل الفجر بـ١٠ دقايق احتياطًا. ' +
+      'أندرويد بيمنع الصوت لو الموبايل على صامت أو في وضع عدم الإزعاج.</div>';
+    return html;
+  }
+
+  /* بطاقة الأذونات — مشتركة بين تنبيهات الصلاة وتنبيهات الصيام */
+  function permRow(st) {
+    if (!hasRemBridge() || !st) return '';
+    var bad = [];
+    if (!st.notif) bad.push('الإشعارات مقفولة');
+    if (!st.exact) bad.push('المنبهات الدقيقة مش مسموحة');
+    if (!st.battery) bad.push('البطارية ممكن تأخر التنبيه');
+    var html = '<div class="mini" style="margin-bottom:8px;line-height:1.9">' +
+      (bad.length ? '<b style="color:#ffd875">' + bad.join(' · ') + '</b>' : '<b style="color:#b9f5a5">كل الأذونات مظبوطة</b>') +
+      ' · ' + arNum(st.armed || 0) + ' تنبيه متظبط</div>';
+    html += '<div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:10px">';
+    if (!st.notif) html += '<button class="btn sm gold" data-act="rem-ask-notif">اسمح بالإشعارات</button>';
+    if (!st.exact) html += '<button class="btn sm gold" data-act="rem-ask-exact">اسمح بالمنبهات الدقيقة</button>';
+    if (!st.battery) html += '<button class="btn sm ghost" data-act="rem-ask-batt">استثني من توفير البطارية</button>';
+    html += '</div>';
+    return html;
+  }
+
+  function fastNow() {
+    var t = todayTimes();
+    var now = new Date();
+    return {
+      t: t,
+      cur: now.getHours() + now.getMinutes() / 60 + now.getSeconds() / 3600,
+      imsak: t.fajr === null ? null : t.fajr - 10 / 60
+    };
+  }
+
+  function viewFast() {
+    var r = remPrefs();
+    var now = new Date();
+    var today = startOfDay(now);
+    var t = todayTimes();
+    var h = hijriOf(today);
+    var adj = hijriAdjDays();
+    var sn = fastDayInfo(today);
+    var ram = isRamadanDay(today);
+    var st = remStatus();
+    var f = fastNow();
+
+    /* ---------- النهاردة ---------- */
+    var html = '<div class="card">' +
+      '<div class="row between"><div><div class="mini muted">التاريخ الهجري (محسوب)</div>' +
+      '<b style="font-size:16px">' + esc(hijriText(h)) + '</b></div>' +
+      '<div class="row" style="gap:4px;align-items:center">' +
+      '<button class="btn sm ghost" data-act="fast-adj" data-s="-1" aria-label="يوم قبل">&minus;</button>' +
+      '<span class="mini muted">تصحيح</span>' +
+      '<button class="btn sm ghost" data-act="fast-adj" data-s="1" aria-label="يوم بعد">+</button></div></div>';
+    if (adj) {
+      html += '<div class="mini" style="color:#ffd875;margin-top:6px">مقدّم ' + arNum(adj) + ' يوم عن الحساب · ' +
+        '<button class="lnk" data-act="fast-adj" data-s="0">رجّع للحساب</button></div>';
+    }
+    html += '<div class="fclock">' +
+      '<div class="fbox"><span class="mini muted">الإمساك</span><b>' + clockStr(f.imsak) + '</b>' +
+      '<span class="mini" id="fkImsak">' + (f.imsak === null ? '' : (f.cur < f.imsak ? untilStr(f.imsak - f.cur) : 'فات')) + '</span></div>' +
+      '<div class="fbox gold"><span class="mini muted">الإفطار — المغرب</span><b>' + clockStr(t.maghrib) + '</b>' +
+      '<span class="mini" id="fkIftar">' + (t.maghrib === null ? '' : (f.cur < t.maghrib ? untilStr(t.maghrib - f.cur) : 'أذّن المغرب')) + '</span></div>' +
+      '</div>' +
+      '<div class="mini muted">الفجر ' + clockStr(t.fajr) + ' · الإمساك قبله بـ١٠ دقايق احتياطًا · ' + esc(t.dateLabel) + '</div>';
+    if (ram) html += '<div class="fstate on">النهاردة يوم من رمضان</div>';
+    else if (sn.length) html += '<div class="fstate on">النهاردة ' + esc(sn.map(function (x) { return x.short; }).join(' و')) + '</div>';
+    else {
+      var nf = nextFastDay();
+      html += '<div class="fstate">النهاردة مش من أيام الصيام' +
+        (nf ? ' — أقرب صيام <b>' + esc(nf.label) + '</b> ' + daysWord(nf.days) : '') + '</div>';
+    }
+    html += '</div>';
+
+    /* ---------- التذكير ---------- */
+    html += '<div class="card"><h2>' + I('bell') + ' تذكير الصيام</h2>' + permRow(st);
+    if (!hasRemBridge()) {
+      html += '<div class="mini muted" style="line-height:1.8">التنبيهات بتشتغل جوه التطبيق المثبّت على الموبايل. افتح الصفحة من التطبيق عشان تظبطها.</div></div>';
+    } else {
+      html += '<div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:8px">' +
+        tgl('ramadan', 'رمضان') + tgl('monThu', 'الاثنين والخميس') + tgl('white', 'الأيام البيض') +
+        tgl('ashura', 'عاشوراء') + tgl('arafah', 'عرفة') + tgl('shawwal', 'الستة من شوال') +
+        '</div>';
+      html += '<div class="mini muted" style="margin:6px 0 4px">تنبيهات يوم الصيام نفسه</div>' +
+        '<div class="row" style="gap:6px;flex-wrap:wrap">' +
+        tgl('suhoor', 'قبل الفجر') + tgl('imsak', 'الإمساك') + tgl('iftar', 'الإفطار') +
+        '</div>';
+      html += '<label class="mini" style="display:block;margin-top:10px">تنبيه السحور قبل الفجر بـ' +
+        '<select id="fastLead" style="width:100%;margin-top:4px">' +
+        [20, 30, 45, 60, 90].map(function (m) {
+          return '<option value="' + m + '"' + (Number(r.fast.lead) === m ? ' selected' : '') + '>' + minsWord(m) + '</option>';
+        }).join('') + '</select></label>';
+      html += '<label class="mini" style="display:block;margin-top:8px">تذكير الصيام المستحب' +
+        '<select id="fastWhen" style="width:100%;margin-top:4px">' +
+        '<option value="evening"' + (r.fast.when === 'evening' ? ' selected' : '') + '>بالليل قبله (٩ بالليل)</option>' +
+        '<option value="fajr"' + (r.fast.when !== 'evening' ? ' selected' : '') + '>مع الفجر</option>' +
+        '</select></label>';
+      html += '<div class="row" style="gap:6px;margin-top:10px">' +
+        '<button class="btn sm ghost grow" data-act="rem-test" data-kind="fasting">🔔 جرّب تنبيه الصيام</button>' +
+        '<button class="btn sm ghost grow" data-act="fast-ram">تقويم رمضان</button>' +
+        '</div>';
+      html += '<div class="mini muted" style="margin-top:10px;line-height:1.9">' +
+        'التنبيه بيشتغل والتطبيق مقفول، لكن أندرويد بيمنع الصوت لو الموبايل على صامت أو في وضع عدم الإزعاج. ' +
+        'التقويم الهجري محسوب، فالأيام البيض ورمضان ممكن يفرقوا يوم — صحّحهم من فوق.</div>';
+      html += '</div>';
+    }
+
+    /* ---------- اللي عليك ---------- */
+    var o = owedState();
+    var totalLeft = owedLeft(o.ramadan) + owedLeft(o.other);
+    html += '<div class="card"><h2>الصيام اللي عليك</h2>' +
+      '<div class="mini muted" style="margin-bottom:8px;line-height:1.8">أيام فاتتك ومحتاجة قضاء. زوّد العدد اللي عليك، وكل ما تقضي يوم نزّله. ' +
+      'العدد محفوظ على الموبايل، وبيطلع مع نسخة الاحتياط بتاعة العلامات.</div>';
+    if (totalLeft > 0) html += '<div class="fowed">فاضل <b>' + arNum(totalLeft) + '</b> يوم</div>';
+    [['ramadan', 'رمضان'], ['other', 'أيام تانية (نذر أو كفارة)']].forEach(function (row) {
+      var k = row[0], left = owedLeft(o[k]);
+      html += '<div class="frow"><div style="min-width:0"><b>' + row[1] + '</b>' +
+        '<div class="mini muted">' + (o[k].owed ? 'عليك ' + arNum(o[k].owed) + ' · قضيت ' + arNum(o[k].done) : 'مفيش أيام') +
+        ' · فاضل ' + arNum(left) + '</div></div>' +
+        '<div class="row" style="gap:5px;flex:0 0 auto">' +
+        '<button class="btn sm ghost" data-act="owed" data-k="' + k + '" data-d="-1" aria-label="أنقص">&minus;</button>' +
+        '<button class="btn sm ghost" data-act="owed" data-k="' + k + '" data-d="1" aria-label="زوّد">+</button>' +
+        '<button class="btn sm ' + (left > 0 ? 'gold' : 'ghost') + '" data-act="owed-done" data-k="' + k + '">قضيت يوم</button>' +
+        '</div></div>';
+    });
+    html += '</div>';
+
+    /* ---------- المستحب ---------- */
+    var plan = sunnahPlan();
+    html += '<div class="card"><h2>' + I('calendar') + ' الصيام المستحب</h2>' +
+      '<div class="mini muted" style="margin-bottom:8px">التواريخ محسوبة هجري، فالتأكيد من الرؤية.</div>';
+    if (!plan.length) html += '<div class="mini muted">مش قادر أحسب التواريخ.</div>';
+    plan.forEach(function (p) {
+      var dd = daysUntil(p.dt);
+      html += '<div class="fplan"><div style="min-width:0"><b>' + esc(p.name) + '</b>' +
+        '<div class="mini muted">' + esc(p.when) + (p.note ? ' · ' + esc(p.note) : '') + '</div></div>' +
+        '<span class="fplan-d">' + daysWord(dd) + '</span></div>';
+    });
+    html += '</div>';
+
+    /* ---------- الأدعية ---------- */
+    html += '<div class="card"><h2>' + I('heart') + ' دعاء وأذكار الصائم</h2>' +
+      '<div class="fdua">«ذَهَبَ الظَّمَأُ وَابْتَلَّتِ الْعُرُوقُ، وَثَبَتَ الْأَجْرُ إِنْ شَاءَ اللَّهُ»' +
+      '<div class="mini muted">دعاء الإفطار — رواه أبو داود (٢٣٥٧) عن ابن عمر، وحسّنه الألباني</div></div>' +
+      '<div class="fdua">«اللَّهُمَّ إِنِّي أَسْأَلُكَ بِرَحْمَتِكَ الَّتِي وَسِعَتْ كُلَّ شَيْءٍ أَنْ تَغْفِرَ لِي»' +
+      '<div class="mini muted">من أدعية الإفطار في «حصن المسلم»</div></div>' +
+      '<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px">' +
+      '<button class="btn sm ghost grow" data-act="adhkar-cat" data-id="67">أدعية الإفطار</button>' +
+      '<button class="btn sm ghost grow" data-act="adhkar-cat" data-id="74">ما يقول الصائم إذا سابه أحد</button>' +
+      '<button class="btn sm ghost grow" data-act="adhkar-cat" data-id="73">لو حضر طعام وهو صايم</button>' +
+      '</div>' +
+      '<div class="mini muted" style="margin-top:10px;line-height:1.8">المصدر: «حصن المسلم من أذكار الكتاب والسنة» — سعيد بن علي بن وهف القحطاني، وقف لله تعالى.</div>' +
+      '</div>';
+
+    return html;
+  }
+
+  function tgl(k, label) {
+    var r = remPrefs();
+    return '<button class="btn sm ' + (r.fast[k] ? 'gold' : 'ghost') + ' grow" data-act="fast-toggle" data-k="' + k + '">' + esc(label) + '</button>';
+  }
+
+  var fastTick = null;
+  function startFastTick() {
+    stopFastTick();
+    fastTick = setInterval(function () {
+      var a = document.getElementById('fkImsak'), b = document.getElementById('fkIftar');
+      if (!a && !b) { stopFastTick(); return; }
+      var f = fastNow();
+      if (a) a.textContent = f.imsak === null ? '' : (f.cur < f.imsak ? untilStr(f.imsak - f.cur) : 'فات');
+      if (b) b.textContent = f.t.maghrib === null ? '' : (f.cur < f.t.maghrib ? untilStr(f.t.maghrib - f.cur) : 'أذّن المغرب');
+    }, 1000);
+  }
+  function stopFastTick() { if (fastTick) { clearInterval(fastTick); fastTick = null; } }
+
+  /* للنسخة الاحتياطية: ديون الصيام وتصحيح التاريخ */
+  window.QURAN_FAST = {
+    exportData: function () {
+      var o = owedState();
+      return { owed: { ramadan: { owed: o.ramadan.owed, done: o.ramadan.done }, other: { owed: o.other.owed, done: o.other.done } }, adj: hijriAdjDays() };
+    },
+    importData: function (d) {
+      if (!d || typeof d !== 'object') return 0;
+      var n = 0;
+      var o = owedState();
+      ['ramadan', 'other'].forEach(function (k) {
+        if (d.owed && d.owed[k] && typeof d.owed[k] === 'object') {
+          if (typeof d.owed[k].owed === 'number') { o[k].owed = Math.max(0, Math.round(d.owed[k].owed)); n++; }
+          if (typeof d.owed[k].done === 'number') o[k].done = Math.max(0, Math.round(d.owed[k].done));
+        }
+      });
+      if (typeof d.adj === 'number') prefs.hijriAdj = Math.round(d.adj);
+      savePrefs();
+      return n;
+    }
+  };
 
   function viewSalat() {
     var t = todayTimes();
@@ -1293,6 +1655,11 @@
       v.classList.remove('readmode');
       v.innerHTML = viewTasmee();
       subLine.textContent = 'تسميع · ' + surahMeta(ts.surah).ar;
+    } else if (view === 'fast') {
+      v.classList.remove('readmode');
+      v.innerHTML = viewFast();
+      subLine.textContent = 'الصيام · ' + hijriText(hijriOf(new Date()));
+      startFastTick();
     } else {
       v.classList.remove('readmode');
       v.innerHTML = viewSalat();
@@ -1300,6 +1667,7 @@
       startSalatTick();
     }
     if (view !== 'salat') { stopSalatTick(); stopCompass(); }
+    if (view !== 'fast') stopFastTick();
     var qi = document.getElementById('q');
     if (qi) { qi.addEventListener('input', function () { q = this.value; render(); var n = document.getElementById('q'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }); }
     var tsSel = document.getElementById('tsSurah');
@@ -1351,6 +1719,16 @@
     if (t.id === 'remWhen') {
       var fp2 = remPrefs();
       fp2.fast.when = t.value === 'evening' ? 'evening' : 'fajr';
+      savePrefs(); pushReminders(); render(); return;
+    }
+    if (t.id === 'fastLead') {
+      var fp5 = remPrefs();
+      fp5.fast.lead = Number(t.value) || 45;
+      savePrefs(); pushReminders(); render(); return;
+    }
+    if (t.id === 'fastWhen') {
+      var fp6 = remPrefs();
+      fp6.fast.when = t.value === 'fajr' ? 'fajr' : 'evening';
       savePrefs(); pushReminders(); render(); return;
     }
   });
@@ -1466,6 +1844,34 @@
     if (act === 'rem-ask-notif') { if (window.NoorApp && window.NoorApp.askNotifications) window.NoorApp.askNotifications(); return; }
     if (act === 'rem-ask-exact') { if (window.NoorApp && window.NoorApp.openExactAlarmSettings) window.NoorApp.openExactAlarmSettings(); return; }
     if (act === 'rem-ask-batt') { if (window.NoorApp && window.NoorApp.openBatterySettings) window.NoorApp.openBatterySettings(); return; }
+    if (act === 'fast-go') { view = 'fast'; render(); return; }
+    if (act === 'fast-toggle') {
+      var fk2 = el.dataset.k, fr2 = remPrefs();
+      fr2.fast[fk2] = fr2.fast[fk2] ? 0 : 1;
+      savePrefs(); pushReminders(); render(); return;
+    }
+    if (act === 'fast-adj') {
+      var sAdj = Number(el.dataset.s) || 0;
+      if (sAdj === 0) prefs.hijriAdj = 0;
+      else {
+        var aNow = hijriAdjDays() + sAdj;
+        prefs.hijriAdj = aNow < -2 ? -2 : (aNow > 2 ? 2 : aNow);
+      }
+      savePrefs(); pushReminders(); render(); return;
+    }
+    if (act === 'owed') {
+      var ok2 = el.dataset.k, od = owedState();
+      var delta = Number(el.dataset.d) || 0;
+      od[ok2].owed = Math.max(0, od[ok2].owed + delta);
+      if (od[ok2].done > od[ok2].owed) od[ok2].done = od[ok2].owed;
+      savePrefs(); render(); return;
+    }
+    if (act === 'owed-done') {
+      var ok3 = el.dataset.k, od2 = owedState();
+      if (od2[ok3].done < od2[ok3].owed) od2[ok3].done++;
+      savePrefs(); render(); return;
+    }
+    if (act === 'fast-ram') { openSheet(ramadanSheet()); return; }
     if (act === 'pick-city') { openSheet(citySheet()); return; }
     if (act === 'set-city') {
       var ci = Number(el.dataset.i);
@@ -1544,8 +1950,30 @@
   /* ---------- الشيت ---------- */
   var sheetBack = document.getElementById('sheetBack');
   var sheet = document.getElementById('sheet');
-  function openSheet(html) { sheet.innerHTML = html; sheetBack.classList.add('open'); }
-  function closeSheet() { sheetBack.classList.remove('open'); sheet.innerHTML = ''; }
+  var sheetPushed = false;
+  /* ورقة مفتوحة + زرار الرجوع في أندرويد = نقفل الورقة، مش نخرج من التطبيق */
+  function openSheet(html) {
+    sheet.innerHTML = html;
+    sheetBack.classList.add('open');
+    if (!sheetPushed) { try { history.pushState({ noorSheet: 1 }, ''); sheetPushed = true; } catch (e) {} }
+  }
+  function closeSheet() {
+    sheetBack.classList.remove('open');
+    sheet.innerHTML = '';
+    if (sheetPushed) { sheetPushed = false; try { history.back(); } catch (e) {} }
+  }
+  window.NOOR_SHEET = {
+    open: openSheet,
+    close: closeSheet,
+    note: function () { if (!sheetPushed) { try { history.pushState({ noorSheet: 1 }, ''); sheetPushed = true; } catch (e) {} } }
+  };
+  window.addEventListener('popstate', function () {
+    if (sheetBack.classList.contains('open')) {
+      sheetPushed = false;
+      sheetBack.classList.remove('open');
+      sheet.innerHTML = '';
+    }
+  });
   sheetBack.addEventListener('click', function (e) { if (e.target === sheetBack) closeSheet(); });
   sheet.addEventListener('input', function (e) {
     if (e.target.id === 'cq') {

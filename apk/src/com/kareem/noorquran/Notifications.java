@@ -9,11 +9,13 @@ import android.content.Intent;
 import android.media.AudioAttributes;
 import android.net.Uri;
 import android.os.Build;
+import android.provider.Settings;
 
 /* قناتين منفصلتين: واحدة للأذان وواحدة للإقامة، كل واحدة بصوتها */
 public class Notifications {
     static final String CH_ADHAN = "adhan_v1";
     static final String CH_IQAMA = "iqama_v1";
+    static final String CH_FAST = "fasting_v1";
 
     static Uri sound(Context c, boolean adhan) {
         return Uri.parse("android.resource://" + c.getPackageName() + "/" + (adhan ? R.raw.adhan : R.raw.iqama));
@@ -30,6 +32,17 @@ public class Notifications {
                     .setUsage(AudioAttributes.USAGE_NOTIFICATION)
                     .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build();
             ch.setSound(sound(c, true), a);
+            ch.enableVibration(true);
+            ch.setBypassDnd(false);
+            nm.createNotificationChannel(ch);
+        }
+        if (nm.getNotificationChannel(CH_FAST) == null) {
+            NotificationChannel ch = new NotificationChannel(CH_FAST, "تذكير الصيام", NotificationManager.IMPORTANCE_HIGH);
+            ch.setDescription("السحور والإمساك والإفطار وأيام الصيام");
+            AudioAttributes a = new AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build();
+            ch.setSound(Settings.System.DEFAULT_NOTIFICATION_URI, a);
             ch.enableVibration(true);
             ch.setBypassDnd(false);
             nm.createNotificationChannel(ch);
@@ -67,10 +80,11 @@ public class Notifications {
                         : PendingIntent.FLAG_UPDATE_CURRENT);
         Notification.Builder b;
         if (Build.VERSION.SDK_INT >= 26) {
-            b = new Notification.Builder(c, fasting ? CH_IQAMA : (adhan ? CH_ADHAN : CH_IQAMA));
+            b = new Notification.Builder(c, fasting ? CH_FAST : (adhan ? CH_ADHAN : CH_IQAMA));
         } else {
             b = new Notification.Builder(c);
-            b.setSound(sound(c, adhan));
+            if (fasting) b.setSound(Settings.System.DEFAULT_NOTIFICATION_URI);
+            else b.setSound(sound(c, adhan));
         }
         b.setSmallIcon(R.mipmap.ic_launcher)
                 .setContentTitle(title)
