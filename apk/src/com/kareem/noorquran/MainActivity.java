@@ -293,6 +293,7 @@ public class MainActivity extends Activity {
                     o.put("nextLabel", nx.optString("label", ""));
                     o.put("nextKind", nx.optString("kind", ""));
                 }
+                o.put("stats", new org.json.JSONObject(Reminders.stats(MainActivity.this)));
                 o.put("ver", versionName());
                 return o.toString();
             } catch (Exception e) { return "{}"; }

@@ -12,8 +12,12 @@ public class ReminderReceiver extends BroadcastReceiver {
         if (Reminders.ACTION_HEARTBEAT.equals(action)) {
             /* صيانة: نعيد ضبط الجدول، ولو خلص ننبّه المستخدم يفتح التطبيق يجدده */
             int n = 0;
+            long last = 0;
             try { n = Reminders.armAll(c); } catch (Exception e) { }
-            if (n < 12) {
+            try { last = Reminders.lastAt(c); } catch (Exception e) { }
+            /* لو الجدول لسه مكفي أقل من ٣ أيام، نطلب منه يفتح التطبيق يجدده */
+            boolean low = (n < 4) || (last > 0 && last - System.currentTimeMillis() < 3L * 86400000L);
+            if (low) {
                 try { Notifications.post(c, "fasting", "افتح نور القرآن مرة عشان جدول التنبيهات يتجدد", null, false); } catch (Exception e) { }
             }
             return;

@@ -1171,10 +1171,15 @@
         }
       }
     }
-    var dz = buildDhikrEvents(60);
+    out = out.filter(function (e) { return e.at > now + 60000; });
+    /* الذكر: بنحسب الميزانية بعد الصلوات، عشان إجمالي المنبهات يفضل في حدود ٤٠٠.
+       قبل كده كان ٦٠ حدث بس، فكان الذكر بيخلص بعد ١٠ ساعات وينقطع باقي اليوم. */
+    var budget = 400 - out.length - 4;
+    if (budget < 40) budget = 40;
+    if (budget > 320) budget = 320;
+    var dz = buildDhikrEvents(budget);
     for (var zi = 0; zi < dz.length; zi++) out.push(dz[zi]);
-    return out.filter(function (e) { return e.at > now + 60000; })
-      .sort(function (a, b) { return a.at - b.at; });
+    return out.sort(function (a, b) { return a.at - b.at; });
   }
 
   function pushReminders() {
@@ -1235,9 +1240,23 @@
     if (ch) {
       html += diagRow('قناة صوت الأذان', ch.imp > 0, 'مفتوحة', 'مقفولة من إعدادات النظام', 'rem-chan');
     }
+    var sg = d.stats || {};
+    var dk = dhikrPrefs();
     html += '<div class="frow"><div style="min-width:0"><b style="font-size:12.5px">المنبهات المتظبطة</b>' +
-      '<div class="mini muted">' + arNum(d.armed || 0) + ' تنبيه على ١٤ يوم جاي</div></div>' +
-      (d.nextAt ? '<span class="mini" style="flex:0 0 auto;text-align:left">الجاي: ' + whenText(d.nextAt) + '<br>' + esc(d.nextLabel || '') + '</span>' : '') + '</div>';
+      '<div class="mini muted">أذان ' + arNum(sg.adhan || 0) + ' · إقامة ' + arNum(sg.iqama || 0) +
+      ' · ذكر ' + arNum(sg.dhikr || 0) + (sg.fasting ? (' · صيام ' + arNum(sg.fasting)) : '') + '</div>' +
+      (d.nextAt ? '<div class="mini muted">الجاي: ' + whenText(d.nextAt) + ' — ' + esc(d.nextLabel || '') + '</div>' : '') +
+      '</div></div>';
+
+    /* الذكر له سطر لوحده: عدّاده وميعاده، عشان يبان إنه متظبط ولا لأ */
+    var dzLine;
+    if (!dk.on) dzLine = 'التنبيه مقفول — شغّله من تبويب المزيد';
+    else if (sg.nextDhikr) dzLine = arNum(sg.dhikr || 0) + ' متظبط · الجاي ' + whenText(sg.nextDhikr);
+    else dzLine = 'مفيش تنبيه ذكر متظبط — بره الساعات المسموحة';
+    html += '<div class="frow"><div style="min-width:0"><b style="font-size:12.5px">تنبيه الذكر</b>' +
+      '<div class="mini" style="color:' + (sg.nextDhikr ? '#b9f5a5' : '#ffd875') + '">' + dzLine + '</div>' +
+      (dk.on ? '<div class="mini muted">كل ' + dzEveryLabel(dk.every) + '، من ' + hourLabel(dk.from) + ' لـ ' + hourLabel(dk.to) + '</div>' : '') +
+      '</div><button class="btn sm ghost" data-act="rem-t-dz">جرّب ذكر</button></div>';
 
     html += '<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px">' +
       '<button class="btn sm gold" data-act="rem-t-alarm">جرّب منبه بعد ١٠ ثواني</button>' +
@@ -1690,7 +1709,7 @@
       text: 'سُبْحَانَ اللَّهِ وَالْحَمْدُ لِلَّهِ وَلَا إِلَهَ إِلَّا اللَّهُ وَاللَّهُ أَكْبَرُ',
       src: 'رواه مسلم' }
   ];
-  var DZ_STEPS = [5, 10, 15, 30, 60];
+  var DZ_STEPS = [10, 15, 20, 30, 45, 60, 90, 120, 180, 240];
 
   function dhikrById(k) {
     for (var i = 0; i < DHIKR_LIST.length; i++) if (DHIKR_LIST[i].k === k) return DHIKR_LIST[i];
@@ -1701,7 +1720,12 @@
     var d = prefs.dhikr;
     if (typeof d.on !== 'number') d.on = 0;
     if (!dhikrById(d.id) || !d.id) d.id = 'salah';
-    if (typeof d.every !== 'number' || d.every < 1) d.every = 10;
+    /* أقل مدة ١٠ دقايق: أندرويد بيخنق المنبهات المتكررة كل دقيقة، ومحدش محتاج ذكر كل دقيقة.
+       أي قيمة قديمة أقل من ١٠ بتترفع لـ١٠ مرة واحدة وبنتحفظ. */
+    if (typeof d.every !== 'number' || isNaN(d.every) || d.every < 10) {
+      d.every = 10;
+      if (!d.eveMig) { d.eveMig = 1; try { savePrefs(); } catch (e) { } }
+    }
     if (d.every > 240) d.every = 240;
     if (typeof d.from !== 'number') d.from = 8;
     if (typeof d.to !== 'number') d.to = 22;
@@ -1728,6 +1752,18 @@
     if (h === 12) return '12 الضهر';
     return (h < 12 ? h : h - 12) + (h < 12 ? ' الصبح' : ' بالليل');
   }
+  function dzEveryLabel(m) {
+    m = Number(m) || 10;
+    if (m < 60) return arNum(m) + ' دقايق';
+    var h = m / 60;
+    if (h === 1) return 'ساعة';
+    if (h === 1.5) return 'ساعة ونص';
+    if (h === 2) return 'ساعتين';
+    if (h === 3) return '٣ ساعات';
+    if (h === 4) return '٤ ساعات';
+    return arNum(m) + ' دقيقة';
+  }
+
   function inHours(h, from, to) {
     if (from === to) return true;
     if (from < to) return h >= from && h < to;
@@ -1772,10 +1808,19 @@
     var st = remStatus();
     var isStd = DZ_STEPS.indexOf(Number(d.every)) > -1;
     var html = '<div class="card"><h2>' + I('bell') + ' تنبيه الذكر</h2>' + permRow(st);
+    var dg = remDiag();
+    var nxDz = dg && dg.stats ? dg.stats.nextDhikr : 0;
+    var nowH = new Date().getHours() + new Date().getMinutes() / 60;
+    var inWin = inHours(nowH, d.from, d.to);
     html += '<div class="fstate' + (d.on ? ' on' : '') + '">' +
       (d.on
-        ? 'شغّال — ' + esc(cur.short) + ' كل ' + minsWord(d.every) + '، من ' + hourLabel(d.from) + ' لـ' + hourLabel(d.to)
+        ? 'شغّال — ' + esc(cur.short) + ' كل ' + dzEveryLabel(d.every) + '، من ' + hourLabel(d.from) + ' لـ ' + hourLabel(d.to)
         : 'مقفول — شغّله من تحت لما تحب') + '</div>';
+    if (d.on && dg) {
+      html += '<div class="mini" style="margin-top:6px;line-height:1.8;color:' + (nxDz ? '#b9f5a5' : '#ffd875') + '">' +
+        (nxDz ? ('التنبيه الجاي: ' + whenText(nxDz)) : 'مفيش تنبيه متظبط') +
+        (inWin ? '' : ' · إنت بره ساعات التنبيه دلوقتي، فمش هيرن غير جوه الشباك') + '</div>';
+    }
 
     html += '<div class="mini muted" style="margin:10px 0 6px">اختار الذكر</div><div class="fgrid">' +
       DHIKR_LIST.map(function (x) {
@@ -1786,13 +1831,13 @@
     html += '<label class="mini" style="display:block;margin-top:10px">التنبيه كل' +
       '<select id="dzEvery" style="width:100%;margin-top:4px">' +
       DZ_STEPS.map(function (m) {
-        return '<option value="' + m + '"' + (Number(d.every) === m ? ' selected' : '') + '>' + minsWord(m) + '</option>';
+        return '<option value="' + m + '"' + (Number(d.every) === m ? ' selected' : '') + '>' + dzEveryLabel(m) + '</option>';
       }).join('') +
       '<option value="custom"' + (isStd ? '' : ' selected') + '>مخصص</option>' +
       '</select></label>';
     if (!isStd) {
       html += '<label class="mini" style="display:block;margin-top:8px">عدد الدقايق (1 لـ240)' +
-        '<input id="dzCustomMin" type="number" inputmode="numeric" min="1" max="240" step="1" value="' + arNum(d.every) + '" style="width:100%;margin-top:4px"></label>';
+        '<input id="dzCustomMin" type="number" inputmode="numeric" min="10" max="240" step="1" value="' + arNum(d.every) + '" style="width:100%;margin-top:4px"></label>';
     }
     html += '<div class="row" style="gap:8px;margin-top:10px">' +
       '<label class="mini" style="flex:1">من' +
@@ -1810,8 +1855,8 @@
       '<span class="pvmsg mini" hidden></span></div>';
 
     html += '<div class="mini muted" style="margin-top:10px;line-height:1.9">' +
-      'التنبيه بيشتغل والتطبيق مقفول، وبيتشغّل بصوت الذكر نفسه، وبيحمل نصه على الشاشة كمان. ' +
-      'أندرويد بيمنع الصوت لو الموبايل على صامت أو في وضع عدم الإزعاج. ' +
+      'التنبيه بيشتغل والتطبيق مقفول، وبيتشغّل بصوت الذكر نفسه على مسار المنبه، وبيحمل نصه على الشاشة كمان. ' +
+      'وضع الصامت مش بيمنع الصوت، لكن وضع عدم الإزعاج لازم يكون مسامح بالمنبهات. ' +
       'ولو قفلت النت أو الموبايل، التنبيه بيكمل من أول ما التطبيق يفتح.</div>';
     html += '</div>';
 
@@ -2047,14 +2092,14 @@
     }
     if (t.id === 'dzEvery') {
       var dze = dhikrPrefs();
-      if (t.value === 'custom') dze.every = 20;
-      else dze.every = Math.max(1, Number(t.value) || 10);
+      if (t.value === 'custom') dze.every = Math.max(10, Number(dze.every) || 20);
+      else dze.every = Math.max(10, Number(t.value) || 10);
       savePrefs(); pushReminders(); render(); return;
     }
     if (t.id === 'dzCustomMin') {
       var dzc = dhikrPrefs();
       var v = Math.round(Number(t.value) || 20);
-      dzc.every = v < 1 ? 1 : (v > 240 ? 240 : v);
+      dzc.every = v < 10 ? 10 : (v > 240 ? 240 : v);
       savePrefs(); pushReminders(); render(); return;
     }
     if (t.id === 'dzFrom') { var dzf = dhikrPrefs(); dzf.from = Number(t.value) || 0; savePrefs(); pushReminders(); render(); return; }
@@ -2198,6 +2243,13 @@
     if (act === 'rem-ask-notif') { if (window.NoorApp && window.NoorApp.askNotifications) window.NoorApp.askNotifications(); return; }
     if (act === 'rem-ask-exact') { if (window.NoorApp && window.NoorApp.openExactAlarmSettings) window.NoorApp.openExactAlarmSettings(); return; }
     if (act === 'rem-ask-batt') { if (window.NoorApp && window.NoorApp.openBatterySettings) window.NoorApp.openBatterySettings(); return; }
+    if (act === 'rem-t-dz') {
+      var dzp2 = dhikrPrefs();
+      var r2 = 0;
+      try { r2 = Number(window.NoorApp.testAlarm('dhikr', dzp2.id, 10)) || 0; } catch (e2) { r2 = 0; }
+      alert(r2 ? 'تنبيه الذكر هيرن بعد ١٠ ثواني. اقفل الشاشة واستنى تسمعه.' : 'مش قادر أظبط المنبه — شوف إذن المنبهات الدقيقة.');
+      return;
+    }
     if (act === 'rem-chan') { if (window.NoorApp && window.NoorApp.openChannel) window.NoorApp.openChannel('adhan', remPrefs().sound); return; }
     if (act === 'rem-auto') { if (window.NoorApp && window.NoorApp.openAutoStart) window.NoorApp.openAutoStart(); return; }
     if (act === 'rem-t-now') { if (window.NoorApp && window.NoorApp.testReminder) window.NoorApp.testReminder('adhan:' + (el.dataset.key || remPrefs().sound)); return; }

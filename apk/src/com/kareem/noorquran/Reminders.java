@@ -182,6 +182,50 @@ public class Reminders {
         return n;
     }
 
+
+    static String esc(String v) {
+        if (v == null) return "";
+        return v.replace("\\", " ").replace("\"", " ").replace("\n", " ").replace("\r", " ");
+    }
+
+    /* آخر موعد في الجدول — بيقول لنا الجدول لسه مكفي كام يوم */
+    public static long lastAt(Context c) {
+        long now = System.currentTimeMillis(), m = 0;
+        for (JSONObject o : events(c)) {
+            long at = o.optLong("at", 0);
+            if (at > now && at > m) m = at;
+        }
+        return m;
+    }
+
+    /* عدّاد لكل نوع على حدة: عشان شاشة الفحص تقول الأذان متظبط كام والذكر كام */
+    public static String stats(Context c) {
+        long now = System.currentTimeMillis();
+        int a = 0, i = 0, f = 0, d = 0;
+        long na = 0, nd = 0, nf = 0;
+        String la = "", ld = "", lf = "";
+        for (JSONObject o : events(c)) {
+            long at = o.optLong("at", 0);
+            if (at <= now) continue;
+            String k = o.optString("kind", "adhan");
+            if ("adhan".equals(k)) {
+                a++;
+                if (na == 0 || at < na) { na = at; la = o.optString("label", ""); }
+            } else if ("iqama".equals(k)) {
+                i++;
+            } else if ("fasting".equals(k)) {
+                f++;
+                if (nf == 0 || at < nf) { nf = at; lf = o.optString("label", ""); }
+            } else if ("dhikr".equals(k)) {
+                d++;
+                if (nd == 0 || at < nd) { nd = at; ld = o.optString("label", ""); }
+            }
+        }
+        return "{\"adhan\":" + a + ",\"iqama\":" + i + ",\"fasting\":" + f + ",\"dhikr\":" + d
+                + ",\"nextAdhan\":" + na + ",\"nextDhikr\":" + nd + ",\"nextFasting\":" + nf
+                + ",\"labelAdhan\":\"" + esc(la) + "\",\"labelDhikr\":\"" + esc(ld) + "\",\"labelFasting\":\"" + esc(lf) + "\"}";
+    }
+
     /* أقرب منبه جاي — عشان المستخدم يشوف بعينه إمتى المفروض يسمع */
     public static JSONObject next(Context c) {
         long now = System.currentTimeMillis();
