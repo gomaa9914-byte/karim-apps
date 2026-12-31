@@ -653,7 +653,7 @@
   }
 
   function afterRender() {
-    sizePage(); paintPage(st.page); applyZoom(); bindStage(); setTools(st.toolsOpen);
+    sizePage(); paintPage(st.page); applyZoom(); bindStage(); bindChrome(); setTools(st.toolsOpen);
     // الخط لازم يكون محمّل قبل قياس الكلمات، وإلا القياس يطلع بالخط البديل والصفحة تفيض
     if (document.fonts && document.fonts.load) {
       try {
@@ -733,24 +733,34 @@
     if (window.MU_REFRESH) window.MU_REFRESH();
   }
 
-  /* دوسة واحدة = قلب صفحة، دوسة مزدوجة = شريط الأدوات.
-     الدوسة المزدوجة بترجّع القلب اللي حصل في الدوسة الأولى، فالوضع ما بيتغيّرش. */
-  var tapMem = { at: 0, dir: 0, from: 0, to: 0 };
+  /* الدوسة على الصفحة بتقلب فورًا — من غير أي تأخير.
+     الدوسة المزدوجة بقت على الشريط اللي فوق (اسم السورة ورقم الصفحة)، فمفيش تعارض. */
   function tapTurn(dir) {
-    var now = Date.now();
-    if (now - tapMem.at < 320 && tapMem.dir === dir) {
-      tapMem.at = 0;
-      if (st.page === tapMem.to && tapMem.from !== tapMem.to) {
-        go(tapMem.from);
-        if (window.MU_REFRESH) window.MU_REFRESH();
-      }
-      setTools(true);
-      return;
-    }
     if (st.toolsOpen && !st.toolsPinned) { setTools(false); return; }
-    tapMem = { at: now, dir: dir, from: st.page, to: 0 };
     turn(dir);
-    tapMem.to = st.page;
+  }
+
+  /* دوسة مزدوجة على الشريط العلوي تفتح شريط الأدوات */
+  function bindChrome() {
+    var ch = document.getElementById('rchrome');
+    if (!ch || ch.dataset.dtap) return;
+    ch.dataset.dtap = '1';
+    var last = 0;
+    ch.addEventListener('touchend', function (e) {
+      var t = e.target;
+      if (t && t.closest && t.closest('input,button,a')) return;
+      var now = Date.now();
+      if (now - last < 360) {
+        last = 0;
+        if (e.cancelable) e.preventDefault();
+        setTools(true);
+      } else last = now;
+    }, { passive: false });
+    ch.addEventListener('dblclick', function (e) {
+      var t = e.target;
+      if (t && t.closest && t.closest('input,button,a')) return;
+      setTools(true);
+    });
   }
 
   var lpTimer = null;

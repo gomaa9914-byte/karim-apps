@@ -1035,7 +1035,10 @@
     if (typeof r.fast.ramadan !== 'number') r.fast.ramadan = 1;
     if (typeof r.fast.monThu !== 'number') r.fast.monThu = 0;
     if (typeof r.fast.white !== 'number') r.fast.white = 0;
-    if (!r.fast.when) r.fast.when = 'fajr';
+    if (!r.fast.when) r.fast.when = 'evening';
+    if (typeof r.fast.eveHour !== 'number' || r.fast.eveHour < 18 || r.fast.eveHour > 23) r.fast.eveHour = 21;
+    /* هو اختار التنبيه بالليل قبل الفجر — بننقله مرة واحدة، وبعدها اختياره هو اللي يمشي */
+    if (!r.fast.eveMig) { r.fast.when = 'evening'; r.fast.eveMig = 1; }
     if (typeof r.fast.ashura !== 'number') r.fast.ashura = 0;
     if (typeof r.fast.arafah !== 'number') r.fast.arafah = 0;
     if (typeof r.fast.shawwal !== 'number') r.fast.shawwal = 0;
@@ -1164,7 +1167,7 @@
         var tmw = addDays(dt, 1);
         var snT = fastDayInfo(tmw);
         if (snT.length && !(r.fast.ramadan && hijriOf(tmw).m === 9)) {
-          out.push({ id: 'fe-' + stamp, kind: 'fasting', label: 'بكرة ' + snT[0].label, at: atHour(dt, 21) });
+          out.push({ id: 'fe-' + stamp, kind: 'fasting', label: 'بكرة ' + snT[0].label, at: atHour(dt, Number(r.fast.eveHour) || 21) });
         }
       }
     }
@@ -1474,9 +1477,16 @@
         }).join('') + '</select></label>';
       html += '<label class="mini" style="display:block;margin-top:8px">تذكير الصيام المستحب' +
         '<select id="fastWhen" style="width:100%;margin-top:4px">' +
-        '<option value="evening"' + (r.fast.when === 'evening' ? ' selected' : '') + '>بالليل قبله (9 بالليل)</option>' +
+        '<option value="evening"' + (r.fast.when === 'evening' ? ' selected' : '') + '>بالليل قبله</option>' +
         '<option value="fajr"' + (r.fast.when !== 'evening' ? ' selected' : '') + '>مع الفجر</option>' +
         '</select></label>';
+      if (r.fast.when === 'evening') {
+        html += '<label class="mini" style="display:block;margin-top:8px">الساعة كام بالليل' +
+          '<select id="fastEveHour" style="width:100%;margin-top:4px">' +
+          [19, 20, 21, 22, 23].map(function (h) {
+            return '<option value="' + h + '"' + (Number(r.fast.eveHour) === h ? ' selected' : '') + '>' + hourLabel(h) + '</option>';
+          }).join('') + '</select></label>';
+      }
       html += '<div class="row" style="gap:6px;margin-top:10px">' +
         '<button class="btn sm ghost grow" data-act="rem-test" data-kind="fasting">🔔 جرّب تنبيه الصيام</button>' +
         '</div>';
@@ -1986,6 +1996,11 @@
     if (t.id === 'fastWhen') {
       var fp6 = remPrefs();
       fp6.fast.when = t.value === 'fajr' ? 'fajr' : 'evening';
+      savePrefs(); pushReminders(); render(); return;
+    }
+    if (t.id === 'fastEveHour') {
+      var fp7 = remPrefs();
+      fp7.fast.eveHour = Math.min(23, Math.max(18, Number(t.value) || 21));
       savePrefs(); pushReminders(); render(); return;
     }
   });
