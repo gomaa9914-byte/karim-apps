@@ -1247,6 +1247,7 @@
       '<div class="mini muted">' + (impName ? ('مختار: ' + esc(impName)) : 'اختار ملف صوت من الموبايل') + '</div></div>' +
       '<div class="row" style="gap:5px;flex:0 0 auto">' +
       (impName ? '<button class="btn sm ghost" data-act="pv" data-snd="import.mp3" aria-label="اسمع الأذان">&#9654;</button>' : '') +
+      '<span class="pvmsg mini" hidden></span>' +
       '<button class="btn sm ' + (r.sound === 'import' && impName ? 'gold' : 'ghost') + '" data-act="snd-import">' +
       (impName ? (r.sound === 'import' ? 'مختار' : 'اختار') : 'اختار ملف') + '</button></div></div>';
     html += '<div class="row" style="gap:6px;margin-top:8px">' +
