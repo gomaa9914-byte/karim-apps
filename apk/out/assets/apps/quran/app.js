@@ -1388,12 +1388,12 @@
     if (!hasRemBridge()) {
       html += '<div class="mini muted" style="line-height:1.8">التنبيهات بتشتغل جوه التطبيق المثبّت على الموبايل. افتح الصفحة من التطبيق عشان تظبطها.</div></div>';
     } else {
-      html += '<div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:8px">' +
+      html += '<div class="fgrid">' +
         tgl('ramadan', 'رمضان') + tgl('monThu', 'الاثنين والخميس') + tgl('white', 'الأيام البيض') +
         tgl('ashura', 'عاشوراء') + tgl('arafah', 'عرفة') + tgl('shawwal', 'الستة من شوال') +
         '</div>';
       html += '<div class="mini muted" style="margin:6px 0 4px">تنبيهات يوم الصيام نفسه</div>' +
-        '<div class="row" style="gap:6px;flex-wrap:wrap">' +
+        '<div class="fgrid">' +
         tgl('suhoor', 'قبل الفجر') + tgl('imsak', 'الإمساك') + tgl('iftar', 'الإفطار') +
         '</div>';
       html += '<label class="mini" style="display:block;margin-top:10px">تنبيه السحور قبل الفجر بـ' +
@@ -1481,7 +1481,7 @@
 
   function tgl(k, label) {
     var r = remPrefs();
-    return '<button class="btn sm ' + (r.fast[k] ? 'gold' : 'ghost') + ' grow" data-act="fast-toggle" data-k="' + k + '">' + esc(label) + '</button>';
+    return '<button class="btn sm ' + (r.fast[k] ? 'gold' : 'ghost') + '" data-act="fast-toggle" data-k="' + k + '">' + esc(label) + '</button>';
   }
 
   var fastTick = null;
