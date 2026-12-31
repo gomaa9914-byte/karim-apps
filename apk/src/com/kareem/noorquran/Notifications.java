@@ -18,6 +18,29 @@ public class Notifications {
     static final String CH_FAST = "fasting_v1";
     static final String CH_DHIKR = "dhikr_v1";
 
+    /* لكل ذكر قناته وصوته — أندرويد بيثبّت صوت القناة وقت إنشائها،
+       فعشان نغيّر تسجيل لازم نغيّر رقم النسخة في اسم القناة */
+    static final String[] DHIKR_KEYS = { "salah", "istighfar", "subhan", "tahlil", "baqiyat" };
+
+    static boolean isDhikrKey(String dk) {
+        if (dk == null) return false;
+        for (int i = 0; i < DHIKR_KEYS.length; i++) if (DHIKR_KEYS[i].equals(dk)) return true;
+        return false;
+    }
+
+    static String dhikrChannel(String dk) {
+        return isDhikrKey(dk) ? ("dhikr_" + dk + "_v1") : CH_DHIKR;
+    }
+
+    static int dhikrRes(String dk) {
+        if ("salah".equals(dk)) return R.raw.dhikr_salah;
+        if ("istighfar".equals(dk)) return R.raw.dhikr_istighfar;
+        if ("subhan".equals(dk)) return R.raw.dhikr_subhan;
+        if ("tahlil".equals(dk)) return R.raw.dhikr_tahlil;
+        if ("baqiyat".equals(dk)) return R.raw.dhikr_baqiyat;
+        return R.raw.dhikr_chime;
+    }
+
     static Uri sound(Context c, boolean adhan) {
         return Uri.parse("android.resource://" + c.getPackageName() + "/" + (adhan ? R.raw.adhan : R.raw.iqama));
     }
@@ -59,6 +82,20 @@ public class Notifications {
             ch.setBypassDnd(false);
             nm.createNotificationChannel(ch);
         }
+        String[] names = { "الصلاة على النبي", "الاستغفار", "سبحان الله وبحمده", "لا إله إلا الله وحده", "الباقيات الصالحات" };
+        for (int i = 0; i < DHIKR_KEYS.length; i++) {
+            String id = "dhikr_" + DHIKR_KEYS[i] + "_v1";
+            if (nm.getNotificationChannel(id) != null) continue;
+            NotificationChannel ch = new NotificationChannel(id, "تنبيه الذكر — " + names[i], NotificationManager.IMPORTANCE_HIGH);
+            ch.setDescription("تنبيه صوتي بذكر " + names[i]);
+            AudioAttributes a = new AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build();
+            ch.setSound(Uri.parse("android.resource://" + c.getPackageName() + "/" + dhikrRes(DHIKR_KEYS[i])), a);
+            ch.enableVibration(true);
+            ch.setBypassDnd(false);
+            nm.createNotificationChannel(ch);
+        }
         if (nm.getNotificationChannel(CH_IQAMA) == null) {
             NotificationChannel ch = new NotificationChannel(CH_IQAMA, "الإقامة", NotificationManager.IMPORTANCE_HIGH);
             ch.setDescription("تنبيه الإقامة بعد الأذان");
@@ -77,7 +114,9 @@ public class Notifications {
         return nm != null && nm.areNotificationsEnabled();
     }
 
-    public static void post(Context c, String kind, String label) {
+    public static void post(Context c, String kind, String label) { post(c, kind, label, null); }
+
+    public static void post(Context c, String kind, String label, String dk) {
         channels(c);
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm == null) return;
@@ -95,10 +134,10 @@ public class Notifications {
                         : PendingIntent.FLAG_UPDATE_CURRENT);
         Notification.Builder b;
         if (Build.VERSION.SDK_INT >= 26) {
-            b = new Notification.Builder(c, dhikr ? CH_DHIKR : (fasting ? CH_FAST : (adhan ? CH_ADHAN : CH_IQAMA)));
+            b = new Notification.Builder(c, dhikr ? dhikrChannel(dk) : (fasting ? CH_FAST : (adhan ? CH_ADHAN : CH_IQAMA)));
         } else {
             b = new Notification.Builder(c);
-            if (dhikr) b.setSound(Uri.parse("android.resource://" + c.getPackageName() + "/" + R.raw.dhikr_chime));
+            if (dhikr) b.setSound(Uri.parse("android.resource://" + c.getPackageName() + "/" + dhikrRes(dk)));
             else if (fasting) b.setSound(Settings.System.DEFAULT_NOTIFICATION_URI);
             else b.setSound(sound(c, adhan));
         }

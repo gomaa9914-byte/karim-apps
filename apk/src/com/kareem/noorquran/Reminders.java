@@ -55,6 +55,7 @@ public class Reminders {
         i.setAction("com.kareem.noorquran.REMINDER." + o.optString("id", "x"));
         i.putExtra("kind", o.optString("kind", "adhan"));
         i.putExtra("label", o.optString("label", ""));
+        i.putExtra("dk", o.optString("dk", ""));
         i.putExtra("at", o.optLong("at", 0));
         int flags = create ? piFlags(PendingIntent.FLAG_UPDATE_CURRENT) : piFlags(PendingIntent.FLAG_NO_CREATE);
         return PendingIntent.getBroadcast(c, o.optString("id", "x").hashCode(), i, flags);

@@ -10,7 +10,8 @@ public class ReminderReceiver extends BroadcastReceiver {
         if (c == null || i == null) return;
         String kind = i.getStringExtra("kind");
         String label = i.getStringExtra("label");
-        Notifications.post(c, kind == null ? "adhan" : kind, label);
+        String dk = i.getStringExtra("dk");
+        Notifications.post(c, kind == null ? "adhan" : kind, label, dk);
         /* نعيد ضبط الجدول: لو التطبيق مقفول، ده اللي بيخلي المنبه اللي بعده موجود */
         try { Reminders.armAll(c); } catch (Exception e) { }
     }

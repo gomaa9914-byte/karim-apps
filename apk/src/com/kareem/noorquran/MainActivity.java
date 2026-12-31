@@ -230,8 +230,11 @@ public class MainActivity extends Activity {
         /* تجربة فورية: تنبيه دلوقتي عشان يسمع الصوت من غير ما يستنى ميعاد */
         @JavascriptInterface
         public void testReminder(final String kind) {
+            final String k = kind == null ? "adhan" : kind;
+            final String dk = k.startsWith("dhikr:") ? k.substring(6) : null;
+            final String base = k.startsWith("dhikr:") ? "dhikr" : k;
             runOnUiThread(new Runnable() {
-                public void run() { Notifications.post(MainActivity.this, kind, "تجربة"); }
+                public void run() { Notifications.post(MainActivity.this, base, "تجربة", dk); }
             });
         }
     }

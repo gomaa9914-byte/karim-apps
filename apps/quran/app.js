@@ -1598,7 +1598,7 @@
       guard++;
       var h = cursor.getHours() + cursor.getMinutes() / 60;
       if (inHours(h, d.from, d.to)) {
-        out.push({ id: 'dz-' + cursor.getTime(), kind: 'dhikr', label: cur.text, at: cursor.getTime() });
+        out.push({ id: 'dz-' + cursor.getTime(), kind: 'dhikr', dk: cur.k, label: cur.text, at: cursor.getTime() });
       }
       cursor = new Date(cursor.getTime() + every * 60000);
       if (cursor.getTime() - now > 7 * 86400000) break;
@@ -1657,7 +1657,7 @@
       '<button class="btn sm ghost grow" data-act="dz-test">جرّب الصوت</button></div>';
 
     html += '<div class="mini muted" style="margin-top:10px;line-height:1.9">' +
-      'التنبيه بيشتغل والتطبيق مقفول، وبصوت نغمة قصيرة، وبيحمل نص الذكر على الشاشة. ' +
+      'التنبيه بيشتغل والتطبيق مقفول، وبيتشغّل بصوت الذكر نفسه، وبيحمل نصه على الشاشة كمان. ' +
       'أندرويد بيمنع الصوت لو الموبايل على صامت أو في وضع عدم الإزعاج. ' +
       'ولو قفلت النت أو الموبايل، التنبيه بيكمل من أول ما التطبيق يفتح.</div>';
     html += '</div>';
@@ -2033,7 +2033,7 @@
     if (act === 'dz-pick') { var dzp = dhikrPrefs(); dzp.id = el.dataset.k; savePrefs(); pushReminders(); render(); return; }
     if (act === 'dz-toggle') { var dzo = dhikrPrefs(); dzo.on = dzo.on ? 0 : 1; savePrefs(); pushReminders(); render(); return; }
     if (act === 'dz-count') { dzCount(); render(); return; }
-    if (act === 'dz-test') { if (window.NoorApp && window.NoorApp.testReminder) window.NoorApp.testReminder('dhikr'); return; }
+    if (act === 'dz-test') { if (window.NoorApp && window.NoorApp.testReminder) window.NoorApp.testReminder('dhikr:' + dhikrPrefs().id); return; }
     if (act === 'fast-toggle') {
       var fk2 = el.dataset.k, fr2 = remPrefs();
       fr2.fast[fk2] = fr2.fast[fk2] ? 0 : 1;
