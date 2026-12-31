@@ -1082,8 +1082,7 @@
   function buildSchedule(days) {
     var r = remPrefs();
     var out = [];
-    if (!r.on) return out;
-    var n = days || 7;
+    var n = (r.on ? (days || 7) : 0);
     var now = Date.now();
     for (var i = 0; i < n; i++) {
       var dt = new Date();
@@ -1123,6 +1122,8 @@
         }
       }
     }
+    var dz = buildDhikrEvents(60);
+    for (var zi = 0; zi < dz.length; zi++) out.push(dz[zi]);
     return out.filter(function (e) { return e.at > now + 60000; })
       .sort(function (a, b) { return a.at - b.at; });
   }
@@ -1519,6 +1520,161 @@
     }
   };
 
+  /* ================= تنبيه الذكر ================= */
+  var DHIKR_LIST = [
+    { k: 'salah', name: 'الصلاة على النبي', short: 'الصلاة على النبي',
+      text: 'اللَّهُمَّ صَلِّ عَلَى مُحَمَّدٍ وَعَلَى آلِ مُحَمَّدٍ، كَمَا صَلَّيْتَ عَلَى إِبْرَاهِيمَ وَعَلَى آلِ إِبْرَاهِيمَ، إِنَّكَ حَمِيدٌ مَجِيدٌ',
+      src: 'رواه البخاري (3370) ومسلم (406) — من حديث كعب بن عجرة' },
+    { k: 'istighfar', name: 'الاستغفار', short: 'الاستغفار',
+      text: 'أَسْتَغْفِرُ اللَّهَ وَأَتُوبُ إِلَيْهِ',
+      src: 'رواه البخاري ومسلم — وكان النبي ﷺ يستغفر في اليوم مائة مرة' },
+    { k: 'subhan', name: 'سبحان الله وبحمده', short: 'سبحان الله وبحمده',
+      text: 'سُبْحَانَ اللَّهِ وَبِحَمْدِهِ',
+      src: 'رواه مسلم (2691) — مائة مرة في اليوم' },
+    { k: 'tahlil', name: 'لا إله إلا الله وحده', short: 'لا إله إلا الله',
+      text: 'لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ',
+      src: 'رواه البخاري ومسلم' },
+    { k: 'baqiyat', name: 'الباقيات الصالحات', short: 'الباقيات الصالحات',
+      text: 'سُبْحَانَ اللَّهِ وَالْحَمْدُ لِلَّهِ وَلَا إِلَهَ إِلَّا اللَّهُ وَاللَّهُ أَكْبَرُ',
+      src: 'رواه مسلم' }
+  ];
+  var DZ_STEPS = [5, 10, 15, 30, 60];
+
+  function dhikrById(k) {
+    for (var i = 0; i < DHIKR_LIST.length; i++) if (DHIKR_LIST[i].k === k) return DHIKR_LIST[i];
+    return DHIKR_LIST[0];
+  }
+  function dhikrPrefs() {
+    if (!prefs.dhikr || typeof prefs.dhikr !== 'object') prefs.dhikr = {};
+    var d = prefs.dhikr;
+    if (typeof d.on !== 'number') d.on = 0;
+    if (!dhikrById(d.id) || !d.id) d.id = 'salah';
+    if (typeof d.every !== 'number' || d.every < 1) d.every = 10;
+    if (d.every > 240) d.every = 240;
+    if (typeof d.from !== 'number') d.from = 8;
+    if (typeof d.to !== 'number') d.to = 22;
+    if (typeof d.count !== 'number' || d.count < 0) d.count = 0;
+    if (typeof d.total !== 'number' || d.total < 0) d.total = 0;
+    if (typeof d.day !== 'string') d.day = '';
+    return d;
+  }
+  function todayStamp() {
+    var n = new Date();
+    return n.getFullYear() + two(n.getMonth() + 1) + two(n.getDate());
+  }
+  function dzCount() {
+    var d = dhikrPrefs();
+    var st = todayStamp();
+    if (d.day !== st) { d.day = st; d.count = 0; }
+    d.count++; d.total++;
+    savePrefs();
+    try { if (navigator.vibrate) navigator.vibrate(12); } catch (e) {}
+  }
+  function hourLabel(h) {
+    h = Number(h) || 0;
+    if (h === 0) return '12 بالليل';
+    if (h === 12) return '12 الضهر';
+    return (h < 12 ? h : h - 12) + (h < 12 ? ' الصبح' : ' بالليل');
+  }
+  function inHours(h, from, to) {
+    if (from === to) return true;
+    if (from < to) return h >= from && h < to;
+    return h >= from || h < to;
+  }
+
+  /* التنبيهات الجاية للذكر: شباك متجدد، وكل تنبيه بيعيد ضبط اللي بعده */
+  function buildDhikrEvents(max) {
+    var d = dhikrPrefs();
+    if (!d.on) return [];
+    var cur = dhikrById(d.id);
+    var every = Math.max(1, Math.round(d.every));
+    var out = [];
+    var now = Date.now();
+    var cursor = new Date();
+    cursor.setSeconds(0, 0);
+    cursor = new Date(cursor.getTime() + every * 60000);
+    var guard = 0;
+    while (out.length < (max || 60) && guard < 8000) {
+      guard++;
+      var h = cursor.getHours() + cursor.getMinutes() / 60;
+      if (inHours(h, d.from, d.to)) {
+        out.push({ id: 'dz-' + cursor.getTime(), kind: 'dhikr', label: cur.text, at: cursor.getTime() });
+      }
+      cursor = new Date(cursor.getTime() + every * 60000);
+      if (cursor.getTime() - now > 7 * 86400000) break;
+    }
+    return out;
+  }
+
+  function hourOptions(sel) {
+    var out = '';
+    for (var h = 0; h < 24; h++) {
+      out += '<option value="' + h + '"' + (Number(sel) === h ? ' selected' : '') + '>' + hourLabel(h) + '</option>';
+    }
+    return out;
+  }
+
+  function viewMore() {
+    var d = dhikrPrefs();
+    var cur = dhikrById(d.id);
+    var st = remStatus();
+    var isStd = DZ_STEPS.indexOf(Number(d.every)) > -1;
+    var html = '<div class="card"><h2>' + I('bell') + ' تنبيه الذكر</h2>' + permRow(st);
+    html += '<div class="fstate' + (d.on ? ' on' : '') + '">' +
+      (d.on
+        ? 'شغّال — ' + esc(cur.short) + ' كل ' + minsWord(d.every) + '، من ' + hourLabel(d.from) + ' لـ' + hourLabel(d.to)
+        : 'مقفول — شغّله من تحت لما تحب') + '</div>';
+
+    html += '<div class="mini muted" style="margin:10px 0 6px">اختار الذكر</div><div class="fgrid">' +
+      DHIKR_LIST.map(function (x) {
+        return '<button class="btn sm ' + (x.k === d.id ? 'gold' : 'ghost') + '" data-act="dz-pick" data-k="' + x.k + '">' + esc(x.name) + '</button>';
+      }).join('') + '</div>';
+    html += '<div class="fdua">«' + esc(cur.text) + '»<div class="mini muted">' + esc(cur.src) + '</div></div>';
+
+    html += '<label class="mini" style="display:block;margin-top:10px">التنبيه كل' +
+      '<select id="dzEvery" style="width:100%;margin-top:4px">' +
+      DZ_STEPS.map(function (m) {
+        return '<option value="' + m + '"' + (Number(d.every) === m ? ' selected' : '') + '>' + minsWord(m) + '</option>';
+      }).join('') +
+      '<option value="custom"' + (isStd ? '' : ' selected') + '>مخصص</option>' +
+      '</select></label>';
+    if (!isStd) {
+      html += '<label class="mini" style="display:block;margin-top:8px">عدد الدقايق (1 لـ240)' +
+        '<input id="dzCustomMin" type="number" inputmode="numeric" min="1" max="240" step="1" value="' + arNum(d.every) + '" style="width:100%;margin-top:4px"></label>';
+    }
+    html += '<div class="row" style="gap:8px;margin-top:10px">' +
+      '<label class="mini" style="flex:1">من' +
+      '<select id="dzFrom" style="width:100%;margin-top:4px">' + hourOptions(d.from) + '</select></label>' +
+      '<label class="mini" style="flex:1">لـ' +
+      '<select id="dzTo" style="width:100%;margin-top:4px">' + hourOptions(d.to) + '</select></label></div>';
+
+    html += '<div class="frow" style="margin-top:10px"><div style="min-width:0"><b>عدّاد الذكر</b>' +
+      '<div class="mini muted">النهاردة ' + arNum(d.count) + ' · الإجمالي ' + arNum(d.total) + '</div></div>' +
+      '<button class="btn sm gold" data-act="dz-count">اذكر</button></div>';
+
+    html += '<div class="row" style="gap:6px;margin-top:10px">' +
+      '<button class="btn sm ' + (d.on ? 'ghost' : 'gold') + ' grow" data-act="dz-toggle">' + (d.on ? 'وقّف التنبيه' : 'شغّل التنبيه') + '</button>' +
+      '<button class="btn sm ghost grow" data-act="dz-test">جرّب الصوت</button></div>';
+
+    html += '<div class="mini muted" style="margin-top:10px;line-height:1.9">' +
+      'التنبيه بيشتغل والتطبيق مقفول، وبصوت نغمة قصيرة، وبيحمل نص الذكر على الشاشة. ' +
+      'أندرويد بيمنع الصوت لو الموبايل على صامت أو في وضع عدم الإزعاج. ' +
+      'ولو قفلت النت أو الموبايل، التنبيه بيكمل من أول ما التطبيق يفتح.</div>';
+    html += '</div>';
+
+    var secs = [
+      ['tafsir', 'التفسير الميسر'], ['duas', 'أدعية من القرآن الكريم'], ['adhkar', 'الأذكار'],
+      ['tasbih', 'السبحة'], ['bm-backup', 'نسخة احتياطية للعلامات'],
+      ['hijri', 'التاريخ الهجري والمناسبات'], ['legend', 'مفتاح ألوان التجويد'],
+      ['surah-index', 'فهرس السور'], ['font-plus', 'تكبير خط المصحف'], ['font-minus', 'تصغير خط المصحف']
+    ];
+    html += '<div class="card"><h2>' + I('layers') + ' أقسام تانية</h2><div class="mlist">' +
+      secs.map(function (s) {
+        return '<button class="mrow" data-act="' + s[0] + '"><span>' + s[1] + '</span></button>';
+      }).join('') + '</div></div>';
+    return html + CREDIT;
+  }
+
   function viewSalat() {
     var t = todayTimes();
     var nx = nextPrayer(t);
@@ -1666,6 +1822,10 @@
       v.classList.remove('readmode');
       v.innerHTML = viewTasmee();
       subLine.textContent = 'تسميع · ' + surahMeta(ts.surah).ar;
+    } else if (view === 'more') {
+      v.classList.remove('readmode');
+      v.innerHTML = viewMore();
+      subLine.textContent = 'المزيد';
     } else if (view === 'fast') {
       v.classList.remove('readmode');
       v.innerHTML = viewFast();
@@ -1732,6 +1892,20 @@
       fp2.fast.when = t.value === 'evening' ? 'evening' : 'fajr';
       savePrefs(); pushReminders(); render(); return;
     }
+    if (t.id === 'dzEvery') {
+      var dze = dhikrPrefs();
+      if (t.value === 'custom') dze.every = 20;
+      else dze.every = Math.max(1, Number(t.value) || 10);
+      savePrefs(); pushReminders(); render(); return;
+    }
+    if (t.id === 'dzCustomMin') {
+      var dzc = dhikrPrefs();
+      var v = Math.round(Number(t.value) || 20);
+      dzc.every = v < 1 ? 1 : (v > 240 ? 240 : v);
+      savePrefs(); pushReminders(); render(); return;
+    }
+    if (t.id === 'dzFrom') { var dzf = dhikrPrefs(); dzf.from = Number(t.value) || 0; savePrefs(); pushReminders(); render(); return; }
+    if (t.id === 'dzTo') { var dzt = dhikrPrefs(); dzt.to = Number(t.value) || 0; savePrefs(); pushReminders(); render(); return; }
     if (t.id === 'fastLead') {
       var fp5 = remPrefs();
       fp5.fast.lead = Number(t.value) || 45;
@@ -1856,6 +2030,10 @@
     if (act === 'rem-ask-exact') { if (window.NoorApp && window.NoorApp.openExactAlarmSettings) window.NoorApp.openExactAlarmSettings(); return; }
     if (act === 'rem-ask-batt') { if (window.NoorApp && window.NoorApp.openBatterySettings) window.NoorApp.openBatterySettings(); return; }
     if (act === 'fast-go') { view = 'fast'; render(); return; }
+    if (act === 'dz-pick') { var dzp = dhikrPrefs(); dzp.id = el.dataset.k; savePrefs(); pushReminders(); render(); return; }
+    if (act === 'dz-toggle') { var dzo = dhikrPrefs(); dzo.on = dzo.on ? 0 : 1; savePrefs(); pushReminders(); render(); return; }
+    if (act === 'dz-count') { dzCount(); render(); return; }
+    if (act === 'dz-test') { if (window.NoorApp && window.NoorApp.testReminder) window.NoorApp.testReminder('dhikr'); return; }
     if (act === 'fast-toggle') {
       var fk2 = el.dataset.k, fr2 = remPrefs();
       fr2.fast[fk2] = fr2.fast[fk2] ? 0 : 1;

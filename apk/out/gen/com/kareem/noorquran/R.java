@@ -13,7 +13,8 @@ public final class R {
   }
   public static final class raw {
     public static final int adhan=0x7f020000;
-    public static final int iqama=0x7f020001;
+    public static final int dhikr_chime=0x7f020001;
+    public static final int iqama=0x7f020002;
   }
   public static final class string {
     public static final int app_name=0x7f030000;

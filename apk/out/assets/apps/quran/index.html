@@ -12,6 +12,8 @@
   .seg.four button{padding:11px 3px;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .seg.five{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;padding:9px 10px}
   .seg.five button{padding:10px 2px;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .seg.six{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;padding:9px 6px}
+  .seg.six button{padding:10px 1px;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .wird{border-color:rgba(233,185,73,.35);background:linear-gradient(160deg,rgba(233,185,73,.12),rgba(255,255,255,.03))}
   .wird.done{border-color:rgba(126,217,87,.35);background:linear-gradient(160deg,rgba(126,217,87,.12),rgba(255,255,255,.03))}
   .wird h2, .wird b{display:flex;align-items:center;gap:6px}
@@ -184,12 +186,13 @@
     <button class="btn sm ghost" id="fontBtn" aria-label="حجم الخط">أ+</button>
   </header>
 
-  <nav class="seg five" id="seg">
+  <nav class="seg six" id="seg">
     <button data-view="read" class="on">قراءة</button>
     <button data-view="listen">استماع</button>
     <button data-view="tasmee">تسميع</button>
     <button data-view="salat">الصلاة</button>
     <button data-view="fast">صيام</button>
+    <button data-view="more">المزيد</button>
   </nav>
 
   <main class="scroll" id="view"></main>
@@ -217,10 +220,10 @@
 <script src="prayer.js"></script>
 <script src="tafsir.js"></script>
 <script src="mushaf-lines.js"></script>
-<script src="mushaf-page.js?v=52"></script>
+<script src="mushaf-page.js?v=54"></script>
 <script src="mushaf-ui.js?v=53"></script>
   <script src="listen-follow.js?v=48"></script>
   <script src="extras.js?v=52"></script>
-<script src="app.js?v=53"></script>
+<script src="app.js?v=54"></script>
 </body>
 </html>

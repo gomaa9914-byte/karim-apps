@@ -18,7 +18,7 @@ import java.util.List;
 public class Reminders {
     static final String PREF = "noorquran_reminders";
     static final String KEY = "schedule";
-    static final int MAX_ALARMS = 220;
+    static final int MAX_ALARMS = 400;
 
     static SharedPreferences prefs(Context c) {
         return c.getSharedPreferences(PREF, Context.MODE_PRIVATE);

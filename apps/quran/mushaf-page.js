@@ -565,8 +565,7 @@
       btn('share', 'مشاركة', 'share', 'مشاركة الصفحة') +
       btn('adhkar', 'الأذكار', 'star', 'الأذكار') +
       '</div>' +
-      btn('tools-pin', '', 'lock', 'ثبّت الشريط مفتوح', 'mtool-pin') +
-      btn('more', 'المزيد', 'more', 'المزيد', 'mtool-more');
+      btn('tools-pin', '', 'lock', 'ثبّت الشريط مفتوح', 'mtool-pin');
   }
   function btn(act, label, icon, title, cls) {
     return '<button class="mtool' + (cls ? ' ' + cls : '') + '" data-act="' + act + '"' +
