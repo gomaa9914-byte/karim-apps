@@ -33,6 +33,7 @@ public class ReminderReceiver extends BroadcastReceiver {
         if (!started) {
             try { Notifications.post(c, kind, label, dk, false); } catch (Exception e) { }
         }
+        try { Reminders.markFired(c, kind, label); } catch (Exception e) { }
         if (!test) {
             /* نعيد ضبط الجدول: لو التطبيق مقفول، ده اللي بيخلي المنبه اللي بعده موجود */
             try { Reminders.armAll(c); } catch (Exception e) { }

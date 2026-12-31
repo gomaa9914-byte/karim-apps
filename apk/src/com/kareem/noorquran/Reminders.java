@@ -188,6 +188,25 @@ public class Reminders {
         return v.replace("\\", " ").replace("\"", " ").replace("\n", " ").replace("\r", " ");
     }
 
+    /* آخر تنبيه رنّ فعلاً — إثبات إن السلسلة شغالة والتطبيق مقفول */
+    public static void markFired(Context c, String kind, String label) {
+        try {
+            prefs(c).edit()
+                    .putLong("lastFired", System.currentTimeMillis())
+                    .putString("lastFiredKind", kind == null ? "" : kind)
+                    .putString("lastFiredLabel", label == null ? "" : label)
+                    .apply();
+        } catch (Exception e) { }
+    }
+
+    public static long lastFired(Context c) {
+        try { return prefs(c).getLong("lastFired", 0); } catch (Exception e) { return 0; }
+    }
+
+    public static String lastFiredLabel(Context c) {
+        try { return prefs(c).getString("lastFiredLabel", ""); } catch (Exception e) { return ""; }
+    }
+
     /* آخر موعد في الجدول — بيقول لنا الجدول لسه مكفي كام يوم */
     public static long lastAt(Context c) {
         long now = System.currentTimeMillis(), m = 0;

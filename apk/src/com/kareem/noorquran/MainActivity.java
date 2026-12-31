@@ -56,6 +56,7 @@ public class MainActivity extends Activity {
         filesDirWeb = new File(getFilesDir(), "web");
         try { Notifications.channels(this); } catch (Exception e) { }
         try { Notifications.validateImport(this); } catch (Exception e) { }
+        try { if (KeepAliveService.enabled(this)) KeepAliveService.start(this); } catch (Throwable t) { }
         root = filesDirWeb;
 
         web = new WebView(this);
@@ -110,6 +111,24 @@ public class MainActivity extends Activity {
         setContentView(web);
 
         new Thread(new Runnable() { public void run() { checkForUpdate(); } }).start();
+    }
+
+    /* سبب آخر خروج للعملية: هل المستخدم عمل إيقاف قسري؟ */
+    private String exitReason() {
+        try {
+            if (Build.VERSION.SDK_INT < 30) return "";
+            android.app.ActivityManager am = (android.app.ActivityManager) getSystemService(ACTIVITY_SERVICE);
+            if (am == null) return "";
+            java.util.List<android.app.ApplicationExitInfo> l =
+                    am.getHistoricalProcessExitReasons(getPackageName(), 0, 1);
+            if (l == null || l.isEmpty()) return "";
+            int r = l.get(0).getReason();
+            if (r == android.app.ApplicationExitInfo.REASON_USER_REQUESTED) return "user";
+            if (r == android.app.ApplicationExitInfo.REASON_ANR) return "anr";
+            if (r == android.app.ApplicationExitInfo.REASON_CRASH
+                    || r == android.app.ApplicationExitInfo.REASON_CRASH_NATIVE) return "crash";
+            return "";
+        } catch (Throwable t) { return ""; }
     }
 
     /* الأصوات للـWebView: اسم الملف في apps/quran/sounds/ -> res/raw */
@@ -294,6 +313,10 @@ public class MainActivity extends Activity {
                     o.put("nextKind", nx.optString("kind", ""));
                 }
                 o.put("stats", new org.json.JSONObject(Reminders.stats(MainActivity.this)));
+                o.put("keep", KeepAliveService.enabled(MainActivity.this));
+                o.put("lastFired", Reminders.lastFired(MainActivity.this));
+                o.put("lastFiredLabel", Reminders.lastFiredLabel(MainActivity.this));
+                o.put("exit", exitReason());
                 o.put("ver", versionName());
                 return o.toString();
             } catch (Exception e) { return "{}"; }
@@ -354,6 +377,19 @@ public class MainActivity extends Activity {
                     }
                     openAppSettings();
                 }
+            });
+        }
+
+        /* خدمة الخلفية الاختيارية */
+        @JavascriptInterface
+        public boolean keepAlive() {
+            return KeepAliveService.enabled(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public void setKeepAlive(final boolean on) {
+            runOnUiThread(new Runnable() {
+                public void run() { KeepAliveService.set(MainActivity.this, on); }
             });
         }
 

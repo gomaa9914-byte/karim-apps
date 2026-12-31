@@ -1242,6 +1242,25 @@
     }
     var sg = d.stats || {};
     var dk = dhikrPrefs();
+    /* خدمة الخلفية الاختيارية */
+    html += '<div class="frow"><div style="min-width:0"><b style="font-size:12.5px">شغال في الخلفية دايمًا</b>' +
+      '<div class="mini" style="color:' + (d.keep ? '#b9f5a5' : '#8f9b95') + '">' +
+      (d.keep
+        ? 'شغّال — إشعار ثابت تحت، والتطبيق مش بيتقفل'
+        : 'اختياري: إشعار ثابت في شريط الحالة وبطارية أكتر شوية، ومقابلها ريل مي مش بتوقف التطبيق') +
+      '</div></div><button class="btn sm ' + (d.keep ? 'ghost' : 'gold') + '" data-act="rem-keep">' +
+      (d.keep ? 'وقّفه' : 'شغّله') + '</button></div>';
+
+    html += '<div class="frow"><div style="min-width:0"><b style="font-size:12.5px">آخر تنبيه رنّ</b>' +
+      '<div class="mini muted">' +
+      (d.lastFired ? (whenText(d.lastFired) + (d.lastFiredLabel ? ' — ' + esc(d.lastFiredLabel) : '')) : 'لسه مسجلناش تنبيه') +
+      '</div></div></div>';
+    if (d.exit === 'user') {
+      html += '<div class="mini" style="margin-top:6px;line-height:1.8;color:#ffd875">' +
+        'التطبيق كان متوقف قسريًا من إعدادات الموبايل — الإيقاف القسري بيلغي كل المنبهات. رجّعتها دلوقتي، ' +
+        'وأي إيقاف قسري بعد كده محتاج تفتح التطبيق مرة.</div>';
+    }
+
     html += '<div class="frow"><div style="min-width:0"><b style="font-size:12.5px">المنبهات المتظبطة</b>' +
       '<div class="mini muted">أذان ' + arNum(sg.adhan || 0) + ' · إقامة ' + arNum(sg.iqama || 0) +
       ' · ذكر ' + arNum(sg.dhikr || 0) + (sg.fasting ? (' · صيام ' + arNum(sg.fasting)) : '') + '</div>' +
@@ -2250,13 +2269,20 @@
       alert(r2 ? 'تنبيه الذكر هيرن بعد ١٠ ثواني. اقفل الشاشة واستنى تسمعه.' : 'مش قادر أظبط المنبه — شوف إذن المنبهات الدقيقة.');
       return;
     }
+    if (act === 'rem-keep') {
+      var kp = false;
+      try { kp = !!(window.NoorApp && window.NoorApp.keepAlive && window.NoorApp.keepAlive()); } catch (e3) { kp = false; }
+      try { window.NoorApp.setKeepAlive(!kp); } catch (e4) { }
+      setTimeout(function () { render(); }, 500);
+      return;
+    }
     if (act === 'rem-chan') { if (window.NoorApp && window.NoorApp.openChannel) window.NoorApp.openChannel('adhan', remPrefs().sound); return; }
     if (act === 'rem-auto') { if (window.NoorApp && window.NoorApp.openAutoStart) window.NoorApp.openAutoStart(); return; }
     if (act === 'rem-t-now') { if (window.NoorApp && window.NoorApp.testReminder) window.NoorApp.testReminder('adhan:' + (el.dataset.key || remPrefs().sound)); return; }
     if (act === 'rem-t-alarm') {
       var ra = 0;
       try { ra = Number(window.NoorApp.testAlarm('adhan', remPrefs().sound, 10)) || 0; } catch (e) { ra = 0; }
-      if (ra) { alert('المنبه اتظبط بعد ١٠ ثواني. اقفل الشاشة واستنى تسمعه.'); }
+      if (ra) { alert('المنبه اتظبط بعد ١٠ ثواني. اقفل الشاشة، وامسح التطبيق من قائمة التطبيقات الأخيرة، واستنى تسمعه. بعد كده افتح التطبيق وشوف سطر «آخر تنبيه رنّ» — لو مكتوب فيه الوقت ده يبقى المنبه رنّ والتطبيق مقفول.'); }
       else { alert('مش قادر أظبط المنبه — شوف إذن المنبهات الدقيقة.'); }
       return;
     }

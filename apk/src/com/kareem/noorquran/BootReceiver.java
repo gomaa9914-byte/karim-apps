@@ -10,5 +10,7 @@ public class BootReceiver extends BroadcastReceiver {
     public void onReceive(Context c, Intent i) {
         if (c == null) return;
         try { Reminders.armAll(c); } catch (Exception e) { }
+        /* لو المستخدم مشغّل خدمة الخلفية، نرجّعها مع التشغيل */
+        try { if (KeepAliveService.enabled(c)) KeepAliveService.start(c); } catch (Throwable t) { }
     }
 }
