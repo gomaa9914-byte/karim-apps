@@ -13,7 +13,11 @@
     sheetBack.classList.add('open');
     if (window.NOOR_SHEET) window.NOOR_SHEET.note();
   }
-  function close() { sheetBack.classList.remove('open'); }
+  function close() {
+    sheetBack.classList.remove('open');
+    sheet.innerHTML = '';
+    if (window.NOOR_SHEET) window.NOOR_SHEET.closed();
+  }
   window.MU_UI_CLOSE = close;
 
   function goPage(p) { MP.go(p); close(); if (window.MU_REFRESH) window.MU_REFRESH(); }

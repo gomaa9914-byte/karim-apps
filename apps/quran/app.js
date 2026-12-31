@@ -1201,7 +1201,7 @@
   function daysUntil(dt) { return Math.round((startOfDay(dt) - startOfDay(new Date())) / 86400000); }
   function daysWord(n) { return n <= 0 ? 'النهاردة' : (n === 1 ? 'بكرة' : 'بعد ' + arNum(n) + ' يوم'); }
   function gregLabel(dt) {
-    try { return new Intl.DateTimeFormat('ar-EG', { weekday: 'long', day: 'numeric', month: 'long' }).format(dt); }
+    try { return new Intl.DateTimeFormat('ar-EG-u-nu-latn', { weekday: 'long', day: 'numeric', month: 'long' }).format(dt); }
     catch (e) { return dt.getDate() + '/' + (dt.getMonth() + 1); }
   }
   function gregShort(dt) { return arNum(dt.getDate()) + '/' + arNum(dt.getMonth() + 1); }
@@ -1263,19 +1263,17 @@
   function sunnahPlan() {
     var out = [];
     var sh = nextHijriDay(10, 2);
-    if (sh) out.push({ name: 'الستة من شوال', when: 'من ' + gregLabel(sh) + ' · ٦ أيام', dt: sh, note: 'بعد العيد، متتالية أو متفرقة' });
+    if (sh) out.push({ k: 'shawwal', name: 'الستة من شوال', when: 'من ' + gregLabel(sh) + ' · 6 أيام', dt: sh, note: 'بعد العيد، متتالية أو متفرقة' });
     var ar = nextHijriDay(12, 9);
-    if (ar) out.push({ name: 'يوم عرفة', when: gregLabel(ar), dt: ar, note: 'يكفّر سنة قبله وسنة بعده — لغير الحاج' });
+    if (ar) out.push({ k: 'arafah', name: 'يوم عرفة', when: gregLabel(ar), dt: ar, note: 'يكفّر سنة قبله وسنة بعده — لغير الحاج' });
     var as = nextHijriDay(1, 10);
-    if (as) out.push({ name: 'عاشوراء', when: gregLabel(as) + ' · ويستحب التاسع معه', dt: as, note: 'يكفّر السنة اللي قبله' });
+    if (as) out.push({ k: 'ashura', name: 'عاشوراء', when: gregLabel(as) + ' · ويستحب التاسع معه', dt: as, note: 'يكفّر السنة اللي قبله' });
     var wh = nextHijriDom(13);
-    if (wh) out.push({ name: 'الأيام البيض', when: gregLabel(wh) + ' · ' + gregShort(addDays(wh, 1)) + ' · ' + gregShort(addDays(wh, 2)), dt: wh, note: '١٣ و١٤ و١٥ من الشهر الهجري' });
+    if (wh) out.push({ k: 'white', name: 'الأيام البيض', when: gregLabel(wh) + ' · ' + gregShort(addDays(wh, 1)) + ' · ' + gregShort(addDays(wh, 2)), dt: wh, note: '13 و14 و15 من الشهر الهجري' });
     var mon = nextWeekday(1);
-    if (mon) out.push({ name: 'الاثنين', when: gregLabel(mon), dt: mon, note: 'كان النبي ﷺ يصومه' });
+    if (mon) out.push({ k: 'monThu', name: 'الاثنين', when: gregLabel(mon), dt: mon, note: 'كان النبي ﷺ يصومه' });
     var thu = nextWeekday(4);
-    if (thu) out.push({ name: 'الخميس', when: gregLabel(thu), dt: thu, note: '' });
-    var ram = nextHijriDay(9, 1);
-    if (ram) out.push({ name: 'أول رمضان', when: gregLabel(ram), dt: ram, note: 'حسب الحساب — الرؤية هي اللي تحدد' });
+    if (thu) out.push({ k: 'monThu', name: 'الخميس', when: gregLabel(thu), dt: thu, note: '' });
     return out.filter(function (x) { return !!x.dt; }).sort(function (a, b) { return a.dt - b.dt; });
   }
 
@@ -1405,12 +1403,11 @@
         }).join('') + '</select></label>';
       html += '<label class="mini" style="display:block;margin-top:8px">تذكير الصيام المستحب' +
         '<select id="fastWhen" style="width:100%;margin-top:4px">' +
-        '<option value="evening"' + (r.fast.when === 'evening' ? ' selected' : '') + '>بالليل قبله (٩ بالليل)</option>' +
+        '<option value="evening"' + (r.fast.when === 'evening' ? ' selected' : '') + '>بالليل قبله (9 بالليل)</option>' +
         '<option value="fajr"' + (r.fast.when !== 'evening' ? ' selected' : '') + '>مع الفجر</option>' +
         '</select></label>';
       html += '<div class="row" style="gap:6px;margin-top:10px">' +
         '<button class="btn sm ghost grow" data-act="rem-test" data-kind="fasting">🔔 جرّب تنبيه الصيام</button>' +
-        '<button class="btn sm ghost grow" data-act="fast-ram">تقويم رمضان</button>' +
         '</div>';
       html += '<div class="mini muted" style="margin-top:10px;line-height:1.9">' +
         'التنبيه بيشتغل والتطبيق مقفول، لكن أندرويد بيمنع الصوت لو الموبايل على صامت أو في وضع عدم الإزعاج. ' +
@@ -1438,6 +1435,19 @@
     });
     html += '</div>';
 
+    /* ---------- رمضان ---------- */
+    var ramStart = nextHijriDay(9, 1);
+    if (ramStart) {
+      var ramDays = daysUntil(ramStart);
+      html += '<div class="card"><h2>' + I('calendar') + ' رمضان</h2>' +
+        '<div class="row between" style="gap:8px"><div style="min-width:0"><b>' + esc(gregLabel(ramStart)) + '</b>' +
+        '<div class="mini muted">حسب الحساب — الرؤية هي اللي تحدد، وصحّح من فوق لو فرقت يوم</div></div>' +
+        '<span class="fplan-d">' + daysWord(ramDays) + '</span></div>' +
+        '<div class="row" style="gap:6px;margin-top:10px">' +
+        '<button class="btn sm gold grow" data-act="fast-ram">تقويم رمضان كامل (إمساك وإفطار)</button></div>' +
+        '</div>';
+    }
+
     /* ---------- المستحب ---------- */
     var plan = sunnahPlan();
     html += '<div class="card"><h2>' + I('calendar') + ' الصيام المستحب</h2>' +
@@ -1445,9 +1455,10 @@
     if (!plan.length) html += '<div class="mini muted">مش قادر أحسب التواريخ.</div>';
     plan.forEach(function (p) {
       var dd = daysUntil(p.dt);
-      html += '<div class="fplan"><div style="min-width:0"><b>' + esc(p.name) + '</b>' +
+      var on = !p.k || remPrefs().fast[p.k];
+      html += '<div class="fplan' + (on ? '' : ' off') + '"><div style="min-width:0"><b>' + esc(p.name) + '</b>' +
         '<div class="mini muted">' + esc(p.when) + (p.note ? ' · ' + esc(p.note) : '') + '</div></div>' +
-        '<span class="fplan-d">' + daysWord(dd) + '</span></div>';
+        '<span class="fplan-d">' + (on ? daysWord(dd) : 'التنبيه مقفول') + '</span></div>';
     });
     html += '</div>';
 
@@ -1957,14 +1968,16 @@
     sheetBack.classList.add('open');
     if (!sheetPushed) { try { history.pushState({ noorSheet: 1 }, ''); sheetPushed = true; } catch (e) {} }
   }
+  function sheetClosed() { if (sheetPushed) { sheetPushed = false; try { history.back(); } catch (e) {} } }
   function closeSheet() {
     sheetBack.classList.remove('open');
     sheet.innerHTML = '';
-    if (sheetPushed) { sheetPushed = false; try { history.back(); } catch (e) {} }
+    sheetClosed();
   }
   window.NOOR_SHEET = {
     open: openSheet,
     close: closeSheet,
+    closed: sheetClosed,
     note: function () { if (!sheetPushed) { try { history.pushState({ noorSheet: 1 }, ''); sheetPushed = true; } catch (e) {} } }
   };
   window.addEventListener('popstate', function () {
