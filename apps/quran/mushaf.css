@@ -154,8 +154,11 @@
 .mfont-b:active { background: rgba(233,185,73,.22); }
 .mfont-b.dim { color: #6f8a84; }
 .mfont-l {
-  min-width: 20px; text-align: center; font-size: 12px; font-weight: 800; color: #9fc4bb;
+  min-width: 34px; height: 34px; padding: 0 4px; border-radius: 10px;
+  border: 1px solid transparent; background: none; cursor: pointer;
+  text-align: center; font-size: 12px; font-weight: 800; color: #9fc4bb; font-family: inherit;
 }
+.mfont-l.on { color: #ffd875; border-color: rgba(233,185,73,.45); background: rgba(233,185,73,.12); }
 
 /* شريط الأدوات فوق: طبقة فوق الصفحة، بتظهر وتختفي من غير ما تحرك النص */
 .mtopbar {

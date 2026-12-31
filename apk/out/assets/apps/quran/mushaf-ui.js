@@ -316,6 +316,7 @@
     if (act === 'page-index') { open(pageSheet()); return true; }
     if (act === 'surah-index') { open(surahSheet()); return true; }
     if (act === 'tafsir') { open(tafsirSheet()); return true; }
+    if (act === 'font-reset') { MP.setSizeIndex(0); return true; }
     if (act === 'tools-open') { MP.setTools(true); return true; }
     if (act === 'tools-pin') { MP.togglePin(); return true; }
     if (act === 'adhkar') { open(adhkarSheet(null)); return true; }

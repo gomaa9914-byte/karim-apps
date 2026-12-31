@@ -607,7 +607,7 @@
       '</div>' +
       '<div class="mfont">' +
         '<button class="mfont-b" data-act="font-plus" aria-label="تكبير خط المصحف">+</button>' +
-        '<span class="mfont-l" id="mfontLvl" aria-label="مستوى خط المصحف">' + arNum(st.size + 1) + '</span>' +
+        '<button class="mfont-l" id="mfontLvl" data-act="font-reset" title="دوس ترجع لحجم الشاشة" aria-label="مستوى خط المصحف — دوس ترجع لحجم الشاشة">' + arNum(st.size + 1) + '</button>' +
         '<button class="mfont-b" data-act="font-minus" aria-label="تصغير خط المصحف">&minus;</button>' +
       '</div>' +
     '</div>';
@@ -628,7 +628,7 @@
   function syncFontLvl() {
     var i = levelOf(zs.s);
     var el = document.getElementById('mfontLvl');
-    if (el) el.textContent = arNum(i + 1);
+    if (el) { el.textContent = arNum(i + 1) + (i > 0 ? ' \u21ba' : ''); el.classList.toggle('on', i > 0); }
     var mn = document.querySelector('[data-act=font-minus]');
     var mx = document.querySelector('[data-act=font-plus]');
     if (mn) mn.classList.toggle('dim', i <= 0);
@@ -637,9 +637,25 @@
   function setSize(i) {
     i = Math.min(FONT_STEPS.length - 1, Math.max(0, Number(i) || 0));
     st.size = i;
-    zs.tx = 0; zs.ty = 0;
+    zoomAnim();
     setZoom(FONT_STEPS[i], true);
     syncFontLvl();
+    if (i > 0) zoomHint();
+  }
+  /* تلميح مرة واحدة إن الرقم بيرجّع لحجم الشاشة */
+  function zoomHint() {
+    try {
+      if (localStorage.getItem('quran.zoomhint.v1')) return;
+      localStorage.setItem('quran.zoomhint.v1', '1');
+    } catch (e) { return; }
+    var sub = document.getElementById('subLine');
+    if (!sub) return;
+    var old = sub.textContent;
+    sub.textContent = 'حجم الصفحة ' + arNum(levelOf(zs.s) + 1) + ' — دوس على الرقم ترجع لحجم الشاشة';
+    setTimeout(function () {
+      var s2 = document.getElementById('subLine');
+      if (s2 && s2.textContent.indexOf('دوس على الرقم') > -1) s2.textContent = old;
+    }, 5200);
   }
 
   function view() {
@@ -730,15 +746,61 @@
   st.zoom = zs.s;
 
   function clampZoom(v) { return Math.max(1, Math.min(3, Number(v) || 1)); }
+
+  /* حدود السحب: الصفحة ما تتسحبش بعد حدودها، فما ينفعش تقف قدام فراغ */
+  function panLimits() {
+    var stg = document.getElementById('rstage');
+    var host = document.getElementById('mushafPage');
+    if (!stg || !host) return { ox: 0, oy: 0 };
+    var sw = stg.clientWidth || 0, sh = stg.clientHeight || 0;
+    var w = host.offsetWidth || 0, h = host.offsetHeight || 0;
+    return {
+      ox: Math.max(0, (w * zs.s - sw) / 2),
+      oy: Math.max(0, (h * zs.s - sh) / 2)
+    };
+  }
+  function clampPan() {
+    var l = panLimits();
+    if (zs.s <= 1.001) { zs.tx = 0; zs.ty = 0; return; }
+    if (zs.tx > l.ox) zs.tx = l.ox;
+    if (zs.tx < -l.ox) zs.tx = -l.ox;
+    if (zs.ty > l.oy) zs.ty = l.oy;
+    if (zs.ty < -l.oy) zs.ty = -l.oy;
+  }
   function applyZoom() {
     var host = document.getElementById('mushafPage');
     if (!host) return;
+    clampPan();
     host.style.transformOrigin = '50% 50%';
     if (zs.s <= 1.001 && !zs.tx && !zs.ty) { host.style.transform = ''; return; }
     host.style.transform = 'translate(' + zs.tx + 'px,' + zs.ty + 'px) scale(' + zs.s + ')';
   }
-  function setZoom(s, save) {
-    zs.s = clampZoom(s);
+  /* حركة قصيرة عشان التغيير يبان مقصود */
+  function zoomAnim() {
+    var host = document.getElementById('mushafPage');
+    if (!host) return;
+    host.style.transition = 'transform .15s ease';
+    if (zoomAnim.t) clearTimeout(zoomAnim.t);
+    zoomAnim.t = setTimeout(function () {
+      var h2 = document.getElementById('mushafPage');
+      if (h2) h2.style.transition = '';
+    }, 190);
+  }
+  function setZoom(s, save, ax, ay) {
+    var prev = zs.s;
+    var next = clampZoom(s);
+    if (Math.abs(next - prev) > 0.0001) {
+      if (typeof ax === 'number' && typeof ay === 'number') {
+        /* نثبّت النقطة اللي تحت الصباع أو تحت نص الشاشة */
+        var xa = (ax - zs.tx) / prev, ya = (ay - zs.ty) / prev;
+        zs.tx = ax - xa * next;
+        zs.ty = ay - ya * next;
+      } else {
+        zs.tx = zs.tx * (next / prev);
+        zs.ty = zs.ty * (next / prev);
+      }
+    }
+    zs.s = next;
     if (zs.s <= 1.001) { zs.tx = 0; zs.ty = 0; }
     st.zoom = zs.s;
     applyZoom();
@@ -817,7 +879,13 @@
   function onTM(e) {
     if (tt.pinch && e.touches.length >= 2) {
       if (e.cancelable) e.preventDefault();
-      setZoom(tt.s0 * (dist(e.touches) / tt.d0), false);
+      var stg0 = document.getElementById('rstage');
+      var mx = (e.touches[0].clientX + e.touches[1].clientX) / 2;
+      var my = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+      var rc0 = stg0 ? stg0.getBoundingClientRect() : null;
+      var ax = rc0 ? mx - (rc0.left + rc0.width / 2) : 0;
+      var ay = rc0 ? my - (rc0.top + rc0.height / 2) : 0;
+      setZoom(tt.s0 * (dist(e.touches) / tt.d0), false, ax, ay);
       return;
     }
     if (!tt.on || !e.touches.length) return;
@@ -827,6 +895,7 @@
       zs.tx += x - tt.lx; zs.ty += y - tt.ly;
       tt.lx = x; tt.ly = y;
       tt.moved = 99;
+      clampPan();
       applyZoom();
       return;
     }
