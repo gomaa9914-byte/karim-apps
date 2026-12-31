@@ -153,6 +153,11 @@
   .score h2,.score b{color:#e3ccff}
   .btres{margin-top:10px;padding:9px;border-radius:12px;background:rgba(0,0,0,.2);border:1px solid var(--line)}
 
+  .gauge{position:relative;height:10px;border-radius:999px;margin:12px 0 5px;
+    background:linear-gradient(90deg,rgba(255,107,107,.5),rgba(255,255,255,.12),rgba(126,217,87,.5))}
+  .gauge i{position:absolute;top:-3px;width:2px;height:16px;background:rgba(255,255,255,.5)}
+  .gauge b{position:absolute;top:-4px;width:9px;height:18px;margin-left:-4px;border-radius:3px;
+    background:#fff;box-shadow:0 0 0 2px rgba(0,0,0,.35)}
   .pickrow{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;padding:10px 8px;
     background:transparent;border:0;border-top:1px solid var(--line);color:inherit;text-align:right}
   .pickrow b{font-size:13px}
@@ -170,6 +175,7 @@
 
   <nav class="seg" id="seg">
     <button data-view="analyze" class="on">التحليل</button>
+    <button data-view="decide">القرار</button>
     <button data-view="chart">الشارت</button>
     <button data-view="screener">الماسح</button>
     <button data-view="watch">المراقبة</button>
@@ -184,6 +190,7 @@
 <div class="sheet-back" id="sheetBack"><div class="sheet" id="sheet"></div></div>
 <script src="../../assets/js/icons.js"></script>
 <script src="engine.js"></script>
+<script src="confluence.js"></script>
 <script src="data.js"></script>
 <script src="universe.js"></script>
 <script src="app.js"></script>

@@ -12,6 +12,7 @@
 
   var VIEWS = [
     { k: 'analyze', ar: 'التحليل' },
+    { k: 'decide', ar: 'القرار' },
     { k: 'chart', ar: 'الشارت' },
     { k: 'screener', ar: 'الماسح' },
     { k: 'watch', ar: 'المراقبة' },
@@ -26,6 +27,7 @@
     live: false,
     risk: { balance: 50000, riskPct: 1, cur: 'EGP' },
     custom: {},
+    conf: { waitClose: true },
     ind: { ema20: true, ema50: true, ema200: false, bb: false, vwap: true, sr: true, fib: false, piv: false, profile: false, zones: true },
     sub: 'rsi',
     zoom: 120,
@@ -41,6 +43,7 @@
       for (var k in d) if (s[k] === undefined) s[k] = d[k];
       if (!s.risk) s.risk = d.risk;
       if (!s.ind) s.ind = d.ind;
+      if (!s.conf) s.conf = d.conf;
       if (!Array.isArray(s.watch)) s.watch = d.watch;
       if (!s.custom) s.custom = {};
       return s;
@@ -508,6 +511,240 @@
 
   /* ---------- الشارت ---------- */
   var chartEnd = null, chartDrag = null, crosshair = null;
+
+  /* ---------- شاشة القرار (الدمج) ---------- */
+  var CF = window.MKT_CONFLUENCE;
+  var CONF_TFS = { '5m': '15m', '15m': '1h', '1h': '4h', '4h': '1d', '1d': '1w', '1w': '1M', '1M': null };
+
+  function confAnalyze(symId, tf) {
+    var s = sym(symId), ser = getSeries(symId, tf);
+    var out = { ok: false, src: ser.src, srcAt: ser.at, symbol: s, higher: null };
+    if (!ser.bars || ser.bars.length < 60) { out.reason = 'البيانات قليلة — محتاج 60 شمعة على الأقل.'; return out; }
+    var hiTf = CONF_TFS[tf];
+    var mtf = [];
+    if (hiTf) {
+      var hs = getSeries(symId, hiTf);
+      // الإطار الأعلى لازم يكون من نفس مصدر البيانات — مينفعش تقارن فريم حقيقي بفريم تجريبي
+      if (hs.bars && hs.bars.length >= 40 && hs.src === ser.src) {
+        mtf.push({ tf: hiTf, ar: tfAr(hiTf), bars: hs.bars });
+        out.higher = hiTf;
+      } else {
+        out.higherSkip = hiTf;
+      }
+    }
+    var a = CF.analyze(ser.bars, {
+      market: s.mkt, dp: s.dp, tick: s.tick, waitClose: state.conf.waitClose,
+      mtf: mtf, risk: state.risk
+    });
+    a.src = ser.src; a.srcAt = ser.at; a.symbol = s; a.tf = tf;
+    return a;
+  }
+
+  function confTradeable(src) { return src === 'live' || src === 'manual' || src === 'csv'; }
+
+  function confRules(s) {
+    var info = D.sessionInfo(s.mkt, Date.now());
+    if (s.mkt === 'egx') {
+      return {
+        title: 'قواعد البورصة المصرية',
+        lines: [
+          ['الجلسة', 'الأحد–الخميس 10:00–14:15 بتوقيت القاهرة (مزاد إغلاق لحد 14:30)'],
+          ['حد الحركة اليومي', '±20% من إغلاق اليوم اللي قبله · إيقاف 30 دقيقة عند ±10%'],
+          ['أقل حركة سعرية', s.tick + ' ' + s.cur],
+          ['البيع المكشوف', 'مش متاح — القرار الهابط معناه متشتريش أو خفّف، مش بيع على المكشوف'],
+          ['التسوية', 'T+2 — الكاش بيتحجز قبل ما تقدر تبيع']
+        ]
+      };
+    }
+    if (s.mkt === 'crypto') {
+      return {
+        title: 'قواعد سوق الكريبتو',
+        lines: [
+          ['الجلسة', '24 ساعة · 7 أيام — مفيش إغلاق ولا مزاد'],
+          ['حد الحركة', 'مفيش حد يومي'],
+          ['البيع المكشوف', 'مش متاح في السوق الفوري — محتاج عقود آجلة أو رافعة من المنصة'],
+          ['ملاحظة', 'الحجم في الكريبتو بيختلف بين المنصات، وده بيأثر على MFI وOBV']
+        ]
+      };
+    }
+    return {
+      title: 'قواعد السوق (' + mktName(s.mkt) + ')',
+      lines: [
+        ['الجلسة', info.note + ' · ' + info.tzAr],
+        ['حد الحركة', 'بيختلف حسب البورصة — التطبيق مش بيحسبه للأسواق دي'],
+        ['البيع المكشوف', 'متاح أو لأ حسب الوسيط بتاعك — التطبيق مش بيفترض إنه متاح'],
+        ['الفجوات', 'الأسهم العالمية بتفتح بفجوة بعد الإغلاق، فالوقف ممكن يتنفذ على سعر أبعد']
+      ]
+    };
+  }
+
+  function viewDecide() {
+    var s = sym(state.sym), a = confAnalyze(state.sym, state.tf);
+    var html = symbolBar(s);
+    if (!a.ok) {
+      if (a.src === 'none') return html + noDataCard(s) + CREDIT;
+      return html + '<div class="card"><b>مش قادر أدمج المؤشرات</b><div class="mini muted" style="margin-top:6px">' + esc(a.reason) + '</div></div>' + CREDIT;
+    }
+
+    html += '<div class="chips" style="margin-bottom:8px">' +
+      '<button class="chip sm ' + (state.conf.waitClose ? 'on' : '') + '" data-act="conf-wait">' +
+      (state.conf.waitClose ? 'المؤشرات على آخر شمعة مقفولة ✓' : 'المؤشرات بتتحدث مع الشمعة اللي بتتكوّن') + '</button></div>';
+
+    var tradeable = confTradeable(a.src);
+    var up = a.dir === 'up', dn = a.dir === 'down';
+    var egx = s.mkt === 'egx';
+
+    /* --- شريط البيانات: أمانة المصدر --- */
+    if (a.src === 'demo') {
+      html += '<div class="notice">' + I('warning') + '<span><b>دي بيانات تجريبية مولّدة، مش أسعار سوق.</b> ' +
+        'القرار تحت محسوب على أرقام وهمية — <b>مش إشارة تداول</b>، وبيوريك بس إزاي محرّك الدمج بيحسب. ' +
+        'عشان يبقى له معنى: تبويب البيانات (إدخال يدوي أو CSV) أو كريبتو مباشر.</span></div>';
+    } else if (a.src === 'live') {
+      html += '<div class="notice ok">' + I('check') + '<span><b>بيانات مباشرة من Coinbase — كريبتو بس، متأخرة دقايق مش لحظية.</b> ' +
+        'آخر شمعة ' + fmtTs(a.barT) + ' (' + ago(a.barT) + ').</span></div>';
+    } else {
+      var staleDays = Math.round((Date.now() - a.barT) / 86400000);
+      html += '<div class="notice">' + I('warning') + '<span><b>البيانات دي اللي انت دخلتها.</b> آخر شمعة ' + fmtTs(a.barT) + ' (' + ago(a.barT) + ')' +
+        (staleDays >= 3 ? ' — <b>قديمة بـ ' + staleDays + ' يوم، راجعها قبل ما تعتمد على المستويات</b>' : '') + '.</span></div>';
+    }
+
+    /* --- القرار --- */
+    var label, vcls;
+    if (!tradeable) {
+      label = up ? 'ميل صاعد (مش إشارة)' : dn ? 'ميل هابط (مش إشارة)' : 'مفيش اتجاه (مش إشارة)';
+      vcls = 'gated';
+    } else if (a.verdictCode === 'buy') { label = 'قرار: شرا'; vcls = 'good'; }
+    else if (a.verdictCode === 'sell') { label = egx ? 'قرار: تجنّب الشراء' : 'قرار: بيع'; vcls = 'bad'; }
+    else { label = 'مفيش صفقة'; vcls = 'warn'; }
+
+    html += '<div class="card verdict ' + vcls + '">' +
+      '<div class="row between" style="align-items:flex-start">' +
+        '<div><span class="vlabel">' + esc(label) + '</span>' +
+        '<div class="tiny muted" style="margin-top:4px">' + s.ar + ' · ' + tfAr(state.tf) +
+        (a.higher ? ' · مع الإطار ' + tfAr(a.higher) : '') + '</div></div>' +
+        '<div class="right-col"><div class="pnow" dir="ltr">' + a.score + '<span class="cur"> / 100</span></div>' +
+        '<div class="tiny muted">درجة الدمج</div></div>' +
+      '</div>' +
+      '<div class="gauge" dir="ltr"><i style="left:50%"></i><b style="left:' + clampPct(a.score) + '%"></b></div>' +
+      '<div class="row between tiny muted" dir="ltr"><span>0 هابط</span><span>50 محايد</span><span>100 صاعد</span></div>' +
+      '<div class="row between" style="margin-top:8px">' +
+        '<span class="badge green">' + a.agree + ' مؤيد</span>' +
+        '<span class="badge red">' + a.against + ' معارض</span>' +
+        '<span class="badge">' + (a.components.length - a.agree - a.against) + ' محايد</span>' +
+      '</div>' +
+      (a.blockers.length ? '<div class="gate">' + I('warning') + '<span><b>اللي بيمنع صفقة:</b> ' + a.blockers.map(esc).join(' · ') + '</span></div>' : '') +
+      (tradeable ? '' : '<div class="gate">' + I('warning') + '<span>القراءة دي على ' + srcName(a.src) + ' — مش إشارة تداول، ومفيش هنا "ادخل" أو "اخرج". المستويات محسوبة بنفس القواعد اللي هتشتغل على أسعار حقيقية.</span></div>') +
+      '</div>';
+
+    /* --- الخطة: المخاطرة/المكافأة الأول --- */
+    var p = a.plan;
+    var rrTxt = p.rr == null ? '—' : p.rr.toFixed(2) + ' : 1';
+    html += '<div class="card"><h2>' + I('target') + ' الخطة</h2>';
+    html += '<div class="row between" style="align-items:baseline">' +
+      '<span class="mini muted">المكافأة لكل وحدة مخاطرة (R:R)</span>' +
+      '<b dir="ltr" style="font-size:22px" class="' + (p.rr != null && p.rr >= 1.5 ? 'ok' : 'warn') + '">' + rrTxt + '</b></div>';
+    if (p.rr != null) {
+      html += '<div class="tiny muted" style="margin-top:2px">الهدف الأول ' + px(s, p.t1) + ' والمخاطرة ' + px(s, Math.abs(p.entryMid - p.stop)) + ' من نص منطقة الدخول.</div>';
+    } else if (p.kind === 'exit') {
+      html += '<div class="tiny muted" style="margin-top:2px">مفيش صفقة شرا هنا — دي مستويات خروج/تجنّب، مش صفقة بمخاطرة ومكافأة.</div>';
+    }
+    html += '<div class="zones" style="margin-top:9px">';
+    if (p.kind === 'exit') {
+      html += '<div class="zone stop"><span class="zl">مستوى الخروج (لو حامل)</span><b>' + px(s, p.entryMid) + '</b><span class="zs">' + p.basis.map(esc).join(' · ') + '</span></div>' +
+        '<div class="zone exit"><span class="zl">دعوم مرجعية تحت</span><b>' + px(s, p.t1) + ' / ' + px(s, p.t2) + '</b><span class="zs">' + p.targetBasis.map(esc).join(' · ') + '</span></div>' +
+        '<div class="zone entry"><span class="zl">إلغاء القرار</span><b>' + px(s, p.stop) + '</b><span class="zs">' + esc(p.stopBasis) + '</span></div>';
+    } else {
+      html += '<div class="zone entry"><span class="zl">منطقة الدخول (' + (p.kind === 'short' ? 'بيع' : 'شرا') + ')</span><b>' + px(s, p.entryLow) + ' – ' + px(s, p.entryHigh) + '</b><span class="zs">' + p.basis.map(esc).join(' + ') + '</span></div>' +
+        '<div class="zone stop"><span class="zl">الوقف</span><b>' + px(s, p.stop) + '</b><span class="zs">' + esc(p.stopBasis) + ' · لو السعر قفل ورا المستوى ده القرار باطل</span></div>' +
+        '<div class="zone exit"><span class="zl">الأهداف</span><b>' + px(s, p.t1) + ' / ' + px(s, p.t2) + '</b><span class="zs">الأول على ' + (p.kind === 'short' ? 'أقرب دعم أو 2R' : 'أقرب مقاومة أو 2R') + '، والتاني 3R أو المستوى اللي بعده</span></div>';
+    }
+    html += '</div>';
+    if (p.size && p.size.shares > 0 && s.cur === state.risk.cur) {
+      html += '<div class="met" style="margin-top:9px"><span class="ml">حجم المركز لو مخاطرتك ' + state.risk.riskPct + '% من ' + n(state.risk.balance, 0) + ' ' + state.risk.cur + '</span>' +
+        '<b>' + p.size.shares + ' سهم</b>' +
+        '<span class="ms">بقيمة ' + n(p.size.amount, 0) + ' ' + s.cur + ' · المخاطرة ' + n(p.size.riskAmt, 0) + ' ' + state.risk.cur + '</span></div>';
+    } else if (p.size && s.cur !== state.risk.cur) {
+      html += '<div class="tiny muted" style="margin-top:8px">حجم المركز مش محسوب: رأس المال والمخاطرة بعملة ' + state.risk.cur + ' والسهم بعملة ' + s.cur + ' — حوّل بسعر الصرف الأول.</div>';
+    }
+    if (!p.active) html += '<div class="mini warnbox" style="margin-top:8px">' + I('warning') + ' الخطة دي <b>مش مفعّلة</b> — القرار فوق مش صفقة. المستويات مكتوبة عشان تشوف الشكل اللي هيبقى لو الشرط اتغيّر.</div>';
+    if (!tradeable) html += '<div class="tiny muted" style="margin-top:6px">المستويات دي محسوبة على بيانات مش مباشرة — متحطهاش كأوامر في السوق.</div>';
+    html += '</div>';
+
+    /* --- العوامل --- */
+    html += '<div class="card"><h2>' + I('layers') + ' العوامل والأوزان</h2>' +
+      '<div class="mini muted" style="margin-bottom:8px">كل مؤشر بيصوّت بوزن. المجموع من 100 هو الدرجة اللي فوق. ' +
+      'العوامل اللي بتعارض القرار مكتوبة ومش مخفية.</div>';
+    a.components.forEach(function (c) {
+      var cls = c.pts > 0 ? 'pos' : c.pts < 0 ? 'neg' : 'zero';
+      var tag = c.side === 'against' ? '<span class="badge red" style="font-size:9.5px;padding:2px 5px">معارض</span>' : '';
+      html += '<div class="reason"><span class="rp ' + cls + '">' + (c.pts > 0 ? '+' : '') + c.pts + '</span>' +
+        '<span class="rt"><b>' + fmtText(c.ar) + ' ' + tag + '</b>' +
+        '<span class="tiny muted">' + fmtText(c.note) + '</span>' +
+        '<span class="tiny muted">وزن ' + c.weight + ' · قيمة ' + fmtText(String(c.val)) + '</span></span></div>';
+    });
+    html += '<div class="row between" style="margin-top:10px;border-top:1px solid var(--line);padding-top:9px">' +
+      '<b>درجة الدمج</b><b dir="ltr" class="' + (a.score > 50 ? 'ok' : a.score < 50 ? 'warn' : '') + '">' + a.score + ' / 100</b></div>';
+    html += '</div>';
+
+    /* --- الإطار الأعلى --- */
+    if (!a.mtf.length && a.higherSkip) {
+      html += '<div class="card"><h2>' + I('chart') + ' الإطار الأعلى</h2>' +
+        '<div class="mini muted">مفيش بيانات لإطار ' + tfAr(a.higherSkip) + ' من نفس المصدر، فمفيش تأكيد من الإطار الأعلى هنا. ' +
+        'الدرجة اتحسبت من غير العامل ده، وده بيقلل ثقتها مش بيزودها.</div></div>';
+    }
+    if (a.mtf.length) {
+      html += '<div class="card"><h2>' + I('chart') + ' الإطار الأعلى</h2>' +
+        '<div class="mini muted" style="margin-bottom:8px">إشارة على فريم لوحدها مش كفاية. لو الإطار الأعلى عكس القرار، القرار بيتلغى.</div>';
+      a.mtf.forEach(function (m) {
+        var b = m.bias === 'up' ? 'green' : m.bias === 'down' ? 'red' : '';
+        html += '<div class="mtfrow main"><span class="mtf-tf">' + tfAr(m.tf) + '</span>' +
+          '<span class="badge ' + b + '">' + (m.bias === 'up' ? 'صاعد' : m.bias === 'down' ? 'هابط' : 'عرضي') + '</span>' +
+          '<span class="mtf-mom mini muted">' + (m.bias && a.dir !== 'flat' && m.bias !== a.dir ? 'بيعارض القرار' : 'متوافق أو محايد') + '</span>' +
+          '<span dir="ltr" class="mtf-sc">' + (m.value > 0 ? '+' : '') + m.value.toFixed(2) + '</span></div>';
+      });
+      html += '</div>';
+    }
+
+    /* --- المؤشرات --- */
+    html += '<div class="card"><h2>' + I('flame') + ' المؤشرات المستخدمة</h2>' +
+      '<div class="mini muted" style="margin-bottom:8px">MFI وAroon هما اللي في صورك، والبقية اتضافت عشان تضيف معلومة مش تتكرر. ' +
+      'المؤشرات بتتحسب على آخر شمعة مقفولة' + (a.closedOnly ? ' — والشمعة اللي بتتكوّن دلوقتي مستبعدة (زي إعداد "Wait for timeframe closes" في صورك)' : '') + '.</div>' +
+      '<div class="grid2">' +
+        metric('MFI 22', a.mfi.available ? Math.round(a.mfi.v) : '—', a.mfi.available ? (a.mfi.v >= 80 ? 'فوق 80' : a.mfi.v <= 20 ? 'تحت 20' : a.mfi.v > 50 ? 'فوق 50' : 'تحت 50') : 'مفيش حجم') +
+        metric('Aroon Up', Math.round(a.aroon.up) + ' ↑', 'الهبوط ' + Math.round(a.aroon.down) + ' ↓') +
+        metric('ADX 14', Math.round(a.adx), a.adx >= 25 ? 'اتجاه قوي' : a.adx < 18 ? 'عرضي' : 'بيتكوّن') +
+        metric('ATR 14', n(a.atr, s.dp), a.atrPct.toFixed(2) + '% من السعر') +
+        metric('RSI 14', Math.round(a.rsi), a.rsi > 70 ? 'مشبع شرا' : a.rsi < 30 ? 'مشبع بيع' : 'طبيعي') +
+        metric('الحجم', Math.round(a.volRatio * 100) + '%', 'من متوسط 20 شمعة') +
+      '</div></div>';
+
+    /* --- قواعد السوق --- */
+    var rules = confRules(s);
+    html += '<div class="card"><h2>' + I('scales') + ' ' + esc(rules.title) + '</h2>';
+    rules.lines.forEach(function (l) {
+      html += '<div class="list-row"><span class="k">' + esc(l[0]) + '</span><span class="v">' + fmtText(l[1]) + '</span></div>';
+    });
+    if (a.plan.band) {
+      html += '<div class="list-row"><span class="k">حد الحركة النهاردة</span><span class="v" dir="ltr">' +
+        px(s, a.plan.band.low) + ' – ' + px(s, a.plan.band.high) + '</span></div>';
+    }
+    html += sessionHTML(s) + '</div>';
+
+    /* --- التحذيرات والمخاطرة --- */
+    if (a.warnings.length) {
+      html += '<div class="card"><h2>' + I('warning') + ' تحذيرات</h2>';
+      a.warnings.forEach(function (w) { html += '<div class="reason"><span class="rp neg">!</span><span class="rt"><b>' + fmtText(w) + '</b></span></div>'; });
+      html += '</div>';
+    }
+
+    html += '<div class="card disc">' + I('warning') + '<div><b>ده تحليل، مش توصية، ومفيش أي وعد بربح.</b> ' +
+      'كل رقم هنا محسوب من الشموع بقواعد ثابتة ومكتوبة فوق. السوق ممكن يعمل عكس أي إشارة، ' +
+      'والمؤشرات بتتأخر بطبيعتها. اللي بيحدد النتيجة هو إدارة المخاطرة: وقف واضح وحجم مركز مش أكبر من قدرتك على الخسارة.</div></div>';
+    html += CREDIT;
+    return html;
+  }
+
+  function clampPct(v) { return Math.max(1, Math.min(99, v)); }
 
   function viewChart() {
     var s = sym(state.sym), a = analyze(state.sym, state.tf);
@@ -1487,6 +1724,7 @@
 
   /* ---------- الرسم والتنقل ---------- */
   function viewHTML() {
+    if (state.view === 'decide') return viewDecide();
     if (state.view === 'chart') return viewChart();
     if (state.view === 'screener') return viewScreener();
     if (state.view === 'watch') return viewWatch();
@@ -1552,6 +1790,7 @@
     if (act === 'search') { openSheet(searchSheet()); return; }
     if (act === 'scr-mkt') { screenerMarket = el.dataset.k; render(); return; }
     if (act === 'ind') { state.ind[el.dataset.k] = !state.ind[el.dataset.k]; save(); render(); return; }
+    if (act === 'conf-wait') { state.conf.waitClose = !state.conf.waitClose; save(); render(); return; }
     if (act === 'sub') { state.sub = el.dataset.k; save(); render(); return; }
     if (act === 'zoom') {
       state.zoom = Math.max(30, Math.min(300, state.zoom + (el.dataset.d === '1' ? 30 : -30)));
