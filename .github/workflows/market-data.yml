@@ -1,0 +1,54 @@
+name: market-data
+
+# بيحدّث أسعار وشموع السوق من Yahoo (من السيرفر، مفيش CORS)
+# وينشرها على فرع market-data اللي التطبيق بيقرا منه.
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: market-data
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: fetch quotes and bars
+        working-directory: .github/market-data
+        run: node fetch.mjs
+
+      - name: publish to market-data branch
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          cd out
+          git init -q
+          git config user.name "market-data"
+          git config user.email "actions@users.noreply.github.com"
+          git checkout -q -b market-data
+          git add -A
+          git commit -q -m "data $(date -u +%FT%TZ)"
+          git push -q -f "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" market-data
+
+      - name: save resolved symbol mappings
+        run: |
+          if ! git diff --quiet -- .github/market-data/resolved.json; then
+            git config user.name "market-data"
+            git config user.email "actions@users.noreply.github.com"
+            git add .github/market-data/resolved.json
+            git commit -q -m "market-data: resolved symbol mappings"
+            git push -q
+          fi
