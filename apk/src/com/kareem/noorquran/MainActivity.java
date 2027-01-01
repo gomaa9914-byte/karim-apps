@@ -36,7 +36,7 @@ public class MainActivity extends Activity {
     static final String BASE = "https://gomaa9914-byte.github.io/karim-apps/";
     static final String ENTRY = "apps/quran/index.html";
     static final String[] FILES = {
-        "apps/quran/index.html", "apps/quran/app.js", "apps/quran/data.js",
+        "apps/quran/index.html", "apps/quran/app.js", "apps/quran/names.js", "apps/quran/data.js",
         "apps/quran/prayer.js", "apps/quran/reciters.js", "apps/quran/tafsir.js",
         "apps/quran/mushaf-lines.js", "apps/quran/mushaf-page.js", "apps/quran/mushaf-ui.js", "apps/quran/mushaf.css",
         "apps/quran/quran-data.js", "apps/quran/adhkar.js", "apps/quran/duas.js",

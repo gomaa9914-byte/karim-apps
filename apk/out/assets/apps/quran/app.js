@@ -1880,6 +1880,7 @@
     html += '</div>';
 
     var secs = [
+      ['library', 'المكتبة الإسلامية'], ['names', 'أسماء الله الحسنى'],
       ['tafsir', 'التفسير الميسر'], ['duas', 'أدعية من القرآن الكريم'], ['adhkar', 'الأذكار'],
       ['tasbih', 'السبحة'], ['bm-backup', 'نسخة احتياطية للعلامات'],
       ['hijri', 'التاريخ الهجري والمناسبات'], ['legend', 'مفتاح ألوان التجويد']
@@ -1891,29 +1892,178 @@
     return html + CREDIT;
   }
 
+  /* ================= قسم الصلاة الجديد ================= */
+
+  /* لون السماء بيتغيّر حسب وقت اليوم */
+  function skyPhase(t) {
+    var n = new Date();
+    var h = n.getHours() + n.getMinutes() / 60;
+    if (t.fajr === null || t.sunrise === null || t.maghrib === null) return 'day';
+    if (h < t.fajr) return 'night';
+    if (h < t.sunrise) return 'dawn';
+    if (h < t.maghrib - 1.2) return 'day';
+    if (h < t.maghrib) return 'sunset';
+    if (t.isha !== null && h < t.isha) return 'dusk';
+    return 'night';
+  }
+
+  /* مشهد بسيط مرسوم بالكود — جامع ونخلة، مفيش صور من برّه */
+  function heroScene() {
+    return '<svg class="scene" viewBox="0 0 360 66" preserveAspectRatio="none" aria-hidden="true">' +
+      '<rect x="0" y="58" width="360" height="8" fill="currentColor"/>' +
+      '<path fill="currentColor" d="M34 58V44c0-9 7-15 15-15s15 6 15 15v14z"/>' +
+      '<path fill="currentColor" d="M49 29c0-3 1.6-5 3.5-5S56 26 56 29z"/>' +
+      '<path fill="currentColor" d="M72 58V48c0-6 5-10 11-10s11 4 11 10v10z"/>' +
+      '<path fill="currentColor" d="M104 58V26h5v32z"/>' +
+      '<path fill="currentColor" d="M106.5 26l-3-7 3 2 1.5-5 1.5 5 3-2-3 7z"/>' +
+      '<path fill="currentColor" d="M122 58V40h4v18zM124 40l-8-5 2 6-7 1 7 2-2 6 6-4 6 4-2-6 7-2-7-1 2-6z"/>' +
+      '<path fill="currentColor" d="M250 58V34h4v24z"/>' +
+      '<path fill="currentColor" d="M252 34c-8-2-14-8-15-14 6 1 12 5 15 11 3-6 9-10 15-11-1 6-7 12-15 14z"/>' +
+      '<path fill="currentColor" d="M252 34c-6 0-11 3-14 8 6 0 11-2 14-6 3 4 8 6 14 6-3-5-8-8-14-8z"/>' +
+      '</svg>';
+  }
+
+  /* أيقونات الصلوات — مرسومة، مش إيموجي */
+  function prayerIcon(k) {
+    var o = '<svg class="pico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">';
+    if (k === 'fajr') return o + '<path d="M20 15.5A8 8 0 1 1 9.2 5.2 6.5 6.5 0 0 0 20 15.5z"/></svg>';
+    if (k === 'sunrise') return o + '<path d="M4 18h16"/><path d="M7.5 14a4.5 4.5 0 0 1 9 0"/><path d="M12 4.5v2M5.4 8l1.4 1.4M18.6 8l-1.4 1.4"/></svg>';
+    if (k === 'dhuhr') return o + '<circle cx="12" cy="12" r="4.2"/><path d="M12 3.2v1.8M12 19v1.8M3.2 12H5M19 12h1.8M5.8 5.8 7 7M17 17l1.2 1.2M18.2 5.8 17 7M7 17l-1.2 1.2"/></svg>';
+    if (k === 'asr') return o + '<circle cx="10" cy="10" r="3.4"/><path d="M10 3.4V5M3.4 10H5M5.2 5.2 6.2 6.2M14.8 5.2 13.8 6.2"/><path d="M4 18.5h8.5a3 3 0 0 0 0-6"/></svg>';
+    if (k === 'maghrib') return o + '<path d="M4 18.5h16"/><path d="M8 18.5a4 4 0 0 1 8 0"/><path d="M12 6.5v3.2M5.6 12 7 13.4M18.4 12 17 13.4"/></svg>';
+    return o + '<path d="M20 15.5A8 8 0 1 1 9.2 5.2 6.5 6.5 0 0 0 20 15.5z"/><path d="M17.4 4.2l.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6z"/></svg>';
+  }
+
+  function qact(act, ico, label) {
+    return '<button class="qact" data-act="' + act + '">' + ico + '<span>' + label + '</span></button>';
+  }
+
+  /* شريط التنبيهات الرفيع: سطر واحد، ويفتح كارت الفحص كامل لما يتضغط */
+  function remBanner() {
+    var d = remDiag();
+    if (!d) return '';
+    var bad = [];
+    if (!d.notif) bad.push('الإشعارات مقفولة');
+    if (!d.exact) bad.push('المنبهات الدقيقة مش مسموحة');
+    if (!d.battery) bad.push('البطارية ممكن تأخر التنبيه');
+    var line = bad.length
+      ? bad.join(' · ')
+      : ('التنبيهات مظبوطة · ' + arNum(d.armed || 0) + ' تنبيه' + (d.nextAt ? ' · الجاي ' + whenText(d.nextAt) : ''));
+    var html = '<button class="rembar' + (bad.length ? ' warn' : '') + '" data-act="rem-open">' +
+      I('bell') + '<span class="remtxt">' + line + '</span><span class="remcar">' + (prefs.remOpen ? '▲' : '▼') + '</span></button>';
+    if (prefs.remOpen) html += remCard();
+    return html;
+  }
+
+  /* ================= أسماء الله الحسنى ================= */
+  var namesQuery = '';
+  function viewNames() {
+    var list = window.ASMA || [];
+    var fav = prefs.namesFav || {};
+    var onlyFav = !!prefs.namesFavOnly;
+    var q = String(namesQuery || '').trim();
+    var out = [];
+    for (var i = 0; i < list.length; i++) {
+      var no = i + 1, x = list[i];
+      if (onlyFav && !fav[no]) continue;
+      if (q && x.n.indexOf(q) < 0 && x.m.indexOf(q) < 0 && String(no).indexOf(q) < 0) continue;
+      out.push({ no: no, n: x.n, m: x.m });
+    }
+    var favCount = 0;
+    Object.keys(fav).forEach(function (k) { if (fav[k]) favCount++; });
+    var html = '<div class="card"><h2>' + I('sparkles') + ' أسماء الله الحسنى</h2>' +
+      '<div class="mini muted" style="line-height:1.85">تسعة وتسعون اسمًا، والله تعالى له أسماء كثيرة لا يحصيها إلا هو. ' +
+      'اضغط النجمة تحفظ الاسم في المفضلة.</div>' +
+      '<div class="row" style="gap:6px;margin-top:9px">' +
+      '<button class="btn sm ' + (onlyFav ? 'ghost' : 'gold') + '" data-act="nm-all">الكل (' + arNum(list.length) + ')</button>' +
+      '<button class="btn sm ' + (onlyFav ? 'gold' : 'ghost') + '" data-act="nm-favonly">المفضلة (' + arNum(favCount) + ')</button>' +
+      '</div></div>';
+    html += '<div class="search"><input id="nmq" type="search" placeholder="ابحث في الأسماء أو المعاني" value="' + esc(q) + '"></div>';
+    html += '<div class="nmlist">';
+    if (!out.length) html += '<div class="empty">مفيش نتيجة</div>';
+    out.forEach(function (x) {
+      var on = !!fav[x.no];
+      html += '<div class="nmcard"><div class="nmno">' + arNum(x.no) + '</div>' +
+        '<div class="nmbody"><b>' + esc(x.n) + '</b><span>' + esc(x.m) + '</span></div>' +
+        '<button class="nmfav' + (on ? ' on' : '') + '" data-act="nm-fav" data-i="' + x.no + '" aria-label="مفضلة">' + I('star') + '</button></div>';
+    });
+    html += '</div>';
+    html += '<div class="note">القائمة: الرواية المشهورة في سنن الترمذي (٣٥٠٧)، من الرحمن إلى الصبور، و«الله» اسم الذات الذي تُضاف إليه كل الأسماء. ' +
+      'وبعض أهل العلم ضعّف سرد الترمذي، فهي أشهر قائمة متداولة لا حصرًا لأسماء الله تعالى. والشرح مختصر بمعنى الاسم عند أهل العلم.</div>' + CREDIT;
+    return html;
+  }
+
+  /* ================= المكتبة الإسلامية ================= */
+  function viewLibrary() {
+    var items = [
+      { act: 'go-read', ico: I('book'), t: 'القرآن الكريم', s: 'نص المصحف بالرسم العثماني، مضمّن في التطبيق ويعمل بدون نت' },
+      { act: 'tafsir', ico: I('layers'), t: 'التفسير الميسر', s: 'مجمع الملك فهد لطباعة المصحف الشريف — منشور على QuranEnc' },
+      { act: 'adhkar', ico: I('bell'), t: 'الأذكار', s: 'أذكار من الكتاب والسنة، ومع كل ذكر تخريجه' },
+      { act: 'duas', ico: I('heart'), t: 'أدعية من القرآن', s: 'أدعية قرآنية مجموعة بالمعنى' },
+      { act: 'names', ico: I('sparkles'), t: 'أسماء الله الحسنى', s: 'تسعة وتسعون اسمًا بشرح مختصر، من رواية الترمذي المشهورة' }
+    ];
+    var html = '<div class="card"><h2>' + I('book') + ' المكتبة الإسلامية</h2>' +
+      '<div class="mini muted" style="line-height:1.85">كل اللي هنا جوه التطبيق نفسه ويعمل بدون نت.</div></div>';
+    html += '<div style="margin-top:2px">';
+    items.forEach(function (x) {
+      html += '<button class="libcard" data-act="' + x.act + '">' +
+        '<span class="libico">' + x.ico + '</span>' +
+        '<span class="libbody"><b>' + x.t + '</b><span>' + x.s + '</span></span>' +
+        '<span class="libarw">‹</span></button>';
+    });
+    html += '</div>';
+    html += '<div class="note">المكتبة فيها المحتوى اللي التطبيق بيشيله بنفسه والمرخّص له: نص المصحف، والتفسير الميسر منشور مجمع الملك فهد عبر QuranEnc، ' +
+      'والأذكار والأدعية وأسماء الله الحسنى. مفيش كتب مسحوبة من النت ولا نصوص ملكية عامة أضفناها من غير طبعة موثوقة، ' +
+      'لأن النص لازم يكون مضبوطًا ومرخّصًا قبل ما يتحط في مصحف.</div>' + CREDIT;
+    return html;
+  }
+
   function viewSalat() {
     var t = todayTimes();
     var nx = nextPrayer(t);
     var loc = prefs.loc || CITIES[0];
-    var html = '<div class="card"><div class="row between" style="margin-bottom:8px">' +
-      '<div><div class="mini muted">المواقيت في</div><b>' + esc(loc.n) + '</b></div>' +
-      '<button class="btn sm ghost" data-act="pick-city">' + I('search') + ' تغيير المدينة</button></div>' +
-      '<div class="row between" style="margin-bottom:10px"><span class="mini muted">' + esc(t.dateLabel) + '</span>' +
-      '<span class="mini muted">' + esc(t.method) + '</span></div>' +
-      '<div class="nextp"><div class="mini">الصلاة الجاية</div><b>' + NAMES[nx.key] + ' ' + clockStr(nx.at) + '</b>' +
-      '<div class="mini" id="nxCount">' + untilStr(nx.inHours) + (nx.tomorrow ? ' (بكرة)' : '') + '</div></div>' +
-      '<div class="ptimes">';
-    ORDER.forEach(function (k) {
-      html += '<div class="ptime' + (k === nx.key ? ' on' : '') + '"><span>' + NAMES[k] + '</span><b>' + clockStr(t[k]) + '</b></div>';
-    });
-    html += '</div>' +
-      '<div class="mini muted" style="margin-top:10px">محسوبة على الموبايل بدون نت — طريقة ' + esc(window.Prayer.METHODS[(prefs.method || 'egypt')].name) + '.</div>' +
+    var phase = skyPhase(t);
+    var isPrayer = nx.key !== 'sunrise';
+
+    var html = '<div class="hero ' + phase + '"><div class="sky"></div><div class="orb"></div>' + heroScene() +
+      '<div class="heroTop"><span>' + esc(loc.n) + '</span>' +
+      '<button class="heroCity" data-act="pick-city" aria-label="تغيير المدينة">' + I('search') + '</button></div>' +
+      '<div class="heroMid">' +
+      '<div class="heroLbl">' + (isPrayer ? 'الصلاة الجاية' : 'الوقت الجاي') + '</div>' +
+      '<div class="heroName">' + NAMES[nx.key] + '</div>' +
+      '<div class="heroTime">' + clockStr(nx.at) + '</div>' +
+      '<div class="heroCount" id="nxCount">' + untilStr(nx.inHours) + (nx.tomorrow ? ' (بكرة)' : '') + '</div>' +
+      '</div>' +
+      '<div class="heroFoot"><span>' + esc(t.method) + '</span><span>محسوبة على الموبايل</span></div>' +
       '</div>';
 
-    html += remCard();
+    /* شريط التاريخ: الشروق في ناحية، والميلادي والهجري في الناحية التانية */
+    html += '<div class="dstrip">' +
+      '<div class="dcell grow"><div><b>' + esc(t.dateLabel) + '</b><span>' + hijriText(hijriOf(new Date())) + '</span></div></div>' +
+      '<div class="dcell"><b>الشروق</b><span>' + clockStr(t.sunrise) + '</span></div>' +
+      '</div>';
+
+    /* الخمس صلوات في شريط واحد */
+    html += '<div class="pstrip">';
+    PRAYER_KEYS.forEach(function (k) {
+      html += '<div class="pcell' + (k === nx.key ? ' on' : '') + '">' + prayerIcon(k) +
+        '<b>' + NAMES[k] + '</b><span>' + clockStr(t[k]) + '</span></div>';
+    });
+    html += '</div>';
+
+    /* اختصارات للأقسام اللي موجودة أصلاً */
+    html += '<div class="qacts">' +
+      qact('qibla-go', I('target'), 'القبلة') +
+      qact('tasbih', I('circle'), 'السبحة') +
+      qact('adhkar', I('book'), 'الأذكار') +
+      qact('tafsir', I('layers'), 'التفسير') +
+      qact('hijri', I('calendar'), 'التقويم') +
+      '</div>';
+
+    html += remBanner();
 
     var qd = qiblaDeg();
-    html += '<div class="card center"><h2>' + I('target') + ' القبلة</h2>' +
+    html += '<div class="card center" id="qiblaCard"><h2>' + I('target') + ' القبلة</h2>' +
       '<div class="compass"><div class="needle" id="qNeedle" style="transform:rotate(' + qd + 'deg)">' +
       '<span class="arrow"></span></div><div class="cdot"></div></div>' +
       '<div class="mini" id="qInfo">القبلة على <span dir="ltr">' + Math.round(qd) + '&deg;</span> من الشمال</div>' +
@@ -2039,6 +2189,14 @@
       v.classList.remove('readmode');
       v.innerHTML = viewTasmee();
       subLine.textContent = 'تسميع · ' + surahMeta(ts.surah).ar;
+    } else if (view === 'names') {
+      v.classList.remove('readmode');
+      v.innerHTML = viewNames();
+      subLine.textContent = 'أسماء الله الحسنى';
+    } else if (view === 'library') {
+      v.classList.remove('readmode');
+      v.innerHTML = viewLibrary();
+      subLine.textContent = 'المكتبة الإسلامية';
     } else if (view === 'more') {
       v.classList.remove('readmode');
       v.innerHTML = viewMore();
@@ -2058,6 +2216,8 @@
     if (view !== 'fast') stopFastTick();
     var qi = document.getElementById('q');
     if (qi) { qi.addEventListener('input', function () { q = this.value; render(); var n = document.getElementById('q'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }); }
+    var nmq = document.getElementById('nmq');
+    if (nmq) { nmq.addEventListener('input', function () { namesQuery = this.value; render(); var n2 = document.getElementById('nmq'); if (n2) { n2.focus(); n2.setSelectionRange(n2.value.length, n2.value.length); } }); }
     var tsSel = document.getElementById('tsSurah');
     if (tsSel) tsSel.addEventListener('change', function () { earCancel(); ts.heard = ''; ts.surah = Number(this.value); ts.ayah = 1; ts.from = 1; ts.to = 1; ts.result = null; ts.multiRes = null; ts.typed = ''; ts.revealed = true; render(); });
     var tsF = document.getElementById('tsFrom');
@@ -2268,6 +2428,23 @@
       try { r2 = Number(window.NoorApp.testAlarm('dhikr', dzp2.id, 10)) || 0; } catch (e2) { r2 = 0; }
       alert(r2 ? 'تنبيه الذكر هيرن بعد ١٠ ثواني. اقفل الشاشة واستنى تسمعه.' : 'مش قادر أظبط المنبه — شوف إذن المنبهات الدقيقة.');
       return;
+    }
+    if (act === 'rem-open') { prefs.remOpen = prefs.remOpen ? 0 : 1; savePrefs(); render(); return; }
+    if (act === 'qibla-go') {
+      var qc = document.getElementById('qiblaCard');
+      if (qc && qc.scrollIntoView) qc.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+    if (act === 'go-read') { view = 'read'; render(); return; }
+    if (act === 'names') { view = 'names'; render(); return; }
+    if (act === 'library') { view = 'library'; render(); return; }
+    if (act === 'nm-all') { prefs.namesFavOnly = 0; savePrefs(); render(); return; }
+    if (act === 'nm-favonly') { prefs.namesFavOnly = prefs.namesFavOnly ? 0 : 1; savePrefs(); render(); return; }
+    if (act === 'nm-fav') {
+      var nf = prefs.namesFav || {};
+      var ni = el.dataset.i;
+      if (nf[ni]) delete nf[ni]; else nf[ni] = 1;
+      prefs.namesFav = nf; savePrefs(); render(); return;
     }
     if (act === 'rem-keep') {
       var kp = false;
