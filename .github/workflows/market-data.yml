@@ -27,7 +27,7 @@ jobs:
 
       - name: fetch quotes and bars
         working-directory: .github/market-data
-        run: node fetch.mjs
+        run: node market.mjs
 
       - name: publish to market-data branch
         env:
